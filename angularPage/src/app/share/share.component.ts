@@ -7,34 +7,20 @@ import { LanguageService } from '../services/language.service';
 @Component({
     selector: 'app-share',
     template: `
-    <div class="share-loader" role="status" aria-live="polite">
-      <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
-      <p class="share-loader-title">{{ isSpanish ? 'Abriendo la división compartida…' : 'Opening the shared split…' }}</p>
+    <div class="loader" role="status">
+      <div class="bar" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p>{{ isSpanish ? 'Abriendo la división…' : 'Opening the split…' }}</p>
     </div>
   `,
-    styles: [`
-    .share-loader {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      min-height: 70vh;
-      color: var(--text-muted, #94a3b8);
-    }
-
-    .share-loader i {
-      font-size: 2.4rem;
-      color: var(--accent, #8b5cf6);
-    }
-
-    .share-loader-title {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--text, #e2e8f0);
-    }
-  `]
+    styles: `
+    .loader { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 80vh; font-weight: 600; }
+    .bar { display: flex; gap: 4px; width: 9rem; height: 1.5rem; overflow: hidden; border-radius: 0.375rem; }
+    .bar span { flex: 1; transform: skewX(-16deg); background: #a78bfa; animation: share 1.1s ease-in-out infinite alternate; }
+    .bar span:first-child { margin-left: -0.4rem; }
+    .bar span:nth-child(2) { background: #fcd34d; animation-delay: -0.4s; }
+    .bar span:last-child { margin-right: -0.4rem; background: #6ee7b7; animation-delay: -0.8s; }
+    @keyframes share { from { flex-grow: 1; } to { flex-grow: 2.6; } }
+  `
 })
 export class ShareComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

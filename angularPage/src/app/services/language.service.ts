@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { CurrencySymbol } from '../models/expense.model';
+import { compactMoney } from '../utils/amount.util';
 
 export type LanguageCode = 'es' | 'en';
 
@@ -17,19 +18,23 @@ export function defaultCurrencyFor(language: LanguageCode): CurrencySymbol {
 })
 export class LanguageService {
   private readonly storageKey = 'split-language';
-  private language: LanguageCode = 'es';
-  private numberFormatter!: Intl.NumberFormat;
+  /** Signal: así los componentes OnPush que muestran textos o montos se actualizan al cambiar de idioma. */
+  private readonly language = signal<LanguageCode>('es');
+  private readonly numberFormatter = computed(() => new Intl.NumberFormat(this.language() === 'es' ? 'es-AR' : 'en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }));
 
   constructor() {
     this.apply(this.readStoredLanguage() ?? this.detectDeviceLanguage(), false);
   }
 
   get current(): LanguageCode {
-    return this.language;
+    return this.language();
   }
 
   get isSpanish(): boolean {
-    return this.language === 'es';
+    return this.language() === 'es';
   }
 
   set(language: LanguageCode): void {
@@ -48,17 +53,18 @@ export class LanguageService {
   formatCurrency(amount: number, currencySymbol: CurrencySymbol = '$'): string {
     const safeAmount = Number.isFinite(amount) ? amount : 0;
     // El signo va antes del símbolo ("-$ 3.000,00"), no entre símbolo y número ("$ -3.000,00").
-    const formatted = this.numberFormatter.format(Math.abs(safeAmount));
+    const formatted = this.numberFormatter().format(Math.abs(safeAmount));
     const sign = safeAmount < 0 && Number(formatted.replace(/[^0-9]/g, '')) !== 0 ? '-' : '';
     return `${sign}${currencySymbol} ${formatted}`;
   }
 
+  /** Número con separadores de miles y sin centavos en cero, para los campos de monto. */
+  formatNumber(amount: number): string {
+    return compactMoney(this.numberFormatter().format(amount));
+  }
+
   private apply(language: LanguageCode, persist: boolean): void {
-    this.language = language;
-    this.numberFormatter = new Intl.NumberFormat(language === 'es' ? 'es-AR' : 'en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
+    this.language.set(language);
 
     document.documentElement.setAttribute('lang', language);
 

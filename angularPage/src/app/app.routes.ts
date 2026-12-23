@@ -1,13 +1,13 @@
 import { Routes } from '@angular/router';
-import { SplitComponent } from './split/split.component';
-import { LandingComponent } from './landing/landing.component';
-import { ShareComponent } from './share/share.component';
 import { landingGuard } from './landing/landing.guard';
+
+// Cada pantalla se descarga por separado: quien abre la app no baja la presentación, y al revés.
+const loadLanding = () => import('./landing/landing.component').then((m) => m.LandingComponent);
 
 export const routes: Routes = [
   {
     path: '',
-    component: LandingComponent,
+    loadComponent: loadLanding,
     canActivate: [landingGuard],
     data: {
       title: 'Dividir gastos entre amigos: calculadora gratis | dividimos?',
@@ -17,7 +17,7 @@ export const routes: Routes = [
   {
     // La landing siempre accesible (el guard de "/" manda a /app a quien ya la vio).
     path: 'about',
-    component: LandingComponent,
+    loadComponent: loadLanding,
     data: {
       canonical: '/',
       title: 'Cómo funciona dividimos? | Dividir gastos sin registro',
@@ -26,7 +26,7 @@ export const routes: Routes = [
   },
   {
     path: 'app',
-    component: SplitComponent,
+    loadComponent: () => import('./split/split.component').then((m) => m.SplitComponent),
     data: {
       title: 'Calculadora de gastos compartidos | dividimos?',
       description: 'Sumá a la gente, cargá los gastos y mirá quién le paga a quién. Reparto parejo o por montos, en pesos, dólares o euros.'
@@ -34,7 +34,7 @@ export const routes: Routes = [
   },
   {
     path: 'share',
-    component: ShareComponent,
+    loadComponent: () => import('./share/share.component').then((m) => m.ShareComponent),
     data: {
       title: 'Resumen de gastos compartido | dividimos?',
       description: 'Estás abriendo una división de gastos compartida por WhatsApp.'

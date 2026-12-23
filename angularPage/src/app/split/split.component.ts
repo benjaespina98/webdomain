@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { PersistenceService } from '../services/persistence.service';
@@ -8,7 +8,7 @@ import { LanguageService, LanguageCode, defaultCurrencyFor } from '../services/l
 import { VoiceInputService } from '../services/voice-input.service';
 import { SplitStateService } from '../services/split-state.service';
 import { expenseEmoji, guessExpense } from '../utils/expense-guess.util';
-import { CURRENCY_OPTIONS, CategoryOption, CurrencySymbol, EXPENSE_CATEGORIES, ExpenseCategory, ExpenseItem, SettlementResult, SplitMode, cloneExpense } from '../models/expense.model';
+import { CURRENCY_OPTIONS, CurrencySymbol, EXPENSE_CATEGORIES, ExpenseCategory, ExpenseItem, SettlementResult, SplitMode, cloneExpense } from '../models/expense.model';
 import { PersonBalance } from '../utils/settlement.util';
 import { TRANSLATIONS, TranslationMap } from '../i18n/translations';
 import { buildShareMessage } from '../utils/share-message.util';
@@ -17,10 +17,20 @@ import { renderSummaryCanvas } from '../utils/summary-image.util';
 import { openExternalLink } from '../utils/open-external.util';
 import { environment } from '../../environments/environment';
 import { FormsModule } from '@angular/forms';
-import { NgClass } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
+import { displayMoney } from '../utils/amount.util';
+import { personColor, personInitial } from '../utils/person-color.util';
+import { IconComponent } from '../ui/icon.component';
+import { ModalDirective } from '../ui/modal.directive';
+import { MoneyInputDirective } from '../ui/money-input.directive';
+import { SplitBarComponent } from '../ui/split-bar.component';
+import { TransferListComponent } from '../ui/transfer-list.component';
 
-type NoticeType = 'success' | 'info' | 'warning';
-
+/** Paso del formulario de gasto al que le falta algo: el mensaje se muestra junto a ese campo. */
+interface FormError {
+  field: 'description' | 'amount' | 'payer' | 'split';
+  message: string;
+}
 
 interface PendingConfirm {
   title: string;
@@ -47,6 +57,8 @@ interface AppSnapshot {
   newExpensePaidBy: string;
   splitMode: SplitMode;
   selectedParticipants: string[];
+  selectedCategory: ExpenseCategory;
+  isSharedView: boolean;
   nextExpenseId: number;
   editingExpenseId: number | null;
   currency: CurrencySymbol;
@@ -58,7 +70,7 @@ interface AppSnapshot {
     selector: 'app-split',
     templateUrl: './split.component.html',
     styleUrls: ['./split.component.scss'],
-    imports: [RouterLink, FormsModule, NgClass]
+    imports: [RouterLink, FormsModule, NgTemplateOutlet, IconComponent, ModalDirective, MoneyInputDirective, SplitBarComponent, TransferListComponent]
 })
 export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly stateService = inject(SplitStateService);
@@ -80,7 +92,25 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild('newPersonInput') private newPersonInput?: ElementRef<HTMLInputElement>;
   @ViewChild('expenseDescriptionInput') private expenseDescriptionInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('expenseAmountInput') private expenseAmountInput?: ElementRef<HTMLInputElement>;
   @ViewChild('personNameInput') private personNameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('personAliasInput') private personAliasInput?: ElementRef<HTMLInputElement>;
+
+  private resultsPanel?: HTMLElement;
+  private resultsObserver: IntersectionObserver | null = null;
+
+  /** El panel se vuelve a crear al pasar de vista compartida a edición: el observador sigue al elemento actual. */
+  @ViewChild('resultsPanel')
+  set resultsPanelRef(ref: ElementRef<HTMLElement> | undefined) {
+    if (ref?.nativeElement === this.resultsPanel) {
+      return;
+    }
+    this.resultsPanel = ref?.nativeElement;
+    this.observeResultsPanel();
+  }
+
+  /** En pantallas chicas, el total queda a mano en una barra inferior mientras los resultados no se ven. */
+  readonly areResultsVisible = signal(true);
 
   readonly currencyOptions = CURRENCY_OPTIONS;
   readonly coffeeUrl = environment.coffeeUrl;
@@ -94,6 +124,11 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.t(option === '€' ? 'currencyEuros' : option === 'US$' ? 'currencyDollars' : 'currencyPesos');
   }
   readonly expenseCategories = EXPENSE_CATEGORIES;
+  readonly splitModes: readonly { id: SplitMode; label: keyof TranslationMap }[] = [
+    { id: 'all', label: 'splitModeAll' },
+    { id: 'custom', label: 'splitModeCustom' },
+    { id: 'amounts', label: 'splitModeAmounts' }
+  ];
 
   selectedCategory: ExpenseCategory = 'other';
   editingExpenseId: number | null = null;
@@ -104,12 +139,15 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   personDraftAlias = '';
   /** Alias/CBU opcional que se escribe junto al nombre al agregar una persona. */
   newPersonAlias = '';
+  isAliasFieldOpen = false;
+
+  personError = '';
+  formError: FormError | null = null;
 
   /** Hay una sesión propia respaldada (se abrió un enlace compartido sobre datos ya cargados). */
   canRestoreOwnSession = false;
 
   uiNotice = '';
-  uiNoticeType: NoticeType = 'info';
   canUndoLastAction = false;
   isCopyLinkDone = false;
   pendingConfirm: PendingConfirm | null = null;
@@ -229,6 +267,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.resultsObserver?.disconnect();
     this.clearTimer(this.noticeTimer);
     this.clearTimer(this.copyLinkFeedbackTimer);
     this.voiceSubscription?.unsubscribe();
@@ -259,6 +298,52 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   formatCurrency(amount: number): string {
     return this.languageService.formatCurrency(amount, this.currency);
+  }
+
+  /** Monto para la pantalla, sin centavos en cero. Es una propiedad para poder pasarla a componentes hijos. */
+  readonly money = (amount: number): string => displayMoney(this.formatCurrency(amount));
+
+  readonly abs = Math.abs;
+  readonly initial = personInitial;
+  readonly colorAt = personColor;
+  readonly colorOf = (person: string): string => personColor(this.people.indexOf(person));
+
+  /** Lo que le toca a cada uno del gasto en carga, si se divide en partes iguales. */
+  get amountPerParticipant(): number | null {
+    const count = this.splitMode === 'all' ? this.people.length : this.selectedParticipants.length;
+    if (this.splitMode === 'amounts' || !this.newExpenseAmount || count === 0) {
+      return null;
+    }
+    return this.newExpenseAmount / count;
+  }
+
+  // ----------------------------------------------------- panel de resultados
+
+  get showSummaryBar(): boolean {
+    return this.expenseItems.length > 0 && !this.areResultsVisible();
+  }
+
+  scrollToResults(): void {
+    this.resultsPanel?.scrollIntoView({ behavior: this.scrollBehavior(), block: 'start' });
+    this.resultsPanel?.focus({ preventScroll: true });
+  }
+
+  private observeResultsPanel(): void {
+    this.resultsObserver?.disconnect();
+    if (!this.resultsPanel || !('IntersectionObserver' in window)) {
+      return;
+    }
+
+    this.resultsObserver = new IntersectionObserver(
+      ([entry]) => this.areResultsVisible.set(entry.isIntersecting),
+      { rootMargin: '0px 0px -15% 0px' }
+    );
+    this.resultsObserver.observe(this.resultsPanel);
+  }
+
+  /** `scrollIntoView` no respeta por su cuenta la preferencia de menos movimiento. */
+  private scrollBehavior(): ScrollBehavior {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   }
 
   // ---------------------------------------------------------- persistencia
@@ -299,7 +384,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Limpiamos la URL para que un refresh no repita el aviso.
     void this.router.navigate([], { relativeTo: this.route, queryParams: {}, fragment: undefined, replaceUrl: true });
-    this.showNotice(this.t('shareLinkError'), 'warning');
+    this.showNotice(this.t('shareLinkError'));
   }
 
   /** Vuelve a la sesión propia que se respaldó al abrir un enlace compartido. */
@@ -329,7 +414,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.lastSnapshot = null;
     this.editingExpenseId = null;
     this.editingPerson = null;
-    this.showNotice(this.t('ownSessionRestored'), 'success');
+    this.showNotice(this.t('ownSessionRestored'));
   }
 
   // ------------------------------------------------------------- personas
@@ -338,12 +423,12 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     const cleanPersonName = this.newPersonName.trim().replace(/\s+/g, ' ');
 
     if (!cleanPersonName) {
-      this.showNotice(this.t('enterValidName'), 'warning');
+      this.showPersonError('enterValidName');
       return;
     }
 
     if (this.people.some((person) => person.toLocaleLowerCase() === cleanPersonName.toLocaleLowerCase())) {
-      this.showNotice(this.t('personAlreadyExists'), 'warning');
+      this.showPersonError('personAlreadyExists');
       return;
     }
 
@@ -355,6 +440,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.newPersonName = '';
     this.newPersonAlias = '';
+    this.personError = '';
 
     if (this.splitMode === 'all') {
       this.selectAllParticipants();
@@ -364,12 +450,18 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.newPersonInput?.nativeElement.focus({ preventScroll: true });
   }
 
+  private showPersonError(key: keyof TranslationMap): void {
+    this.personError = this.t(key);
+    this.newPersonInput?.nativeElement.focus({ preventScroll: true });
+  }
+
   /** Dispara el fade-out del chip; la mutación real de datos se hace en `commitRemovePerson`. */
   removePerson(person: string): void {
     if (this.removingPeople.has(person)) {
       return;
     }
 
+    this.dismissNotice(); // el "Deshacer" que hubiera a la vista es de otra acción
     this.removingPeople.add(person);
     setTimeout(() => {
       this.removingPeople.delete(person);
@@ -412,12 +504,13 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cancelExpenseEdit();
     }
 
-    this.showNotice(this.t('personRemoved'), 'warning', true);
+    this.showNotice(this.t('personRemoved'), true);
   }
 
   // -------------------------------------------------------------- reparto
 
   toggleParticipant(person: string): void {
+    this.clearFormError('split');
     this.selectedParticipants = this.isParticipantSelected(person)
       ? this.selectedParticipants.filter((participant) => participant !== person)
       : [...this.selectedParticipants, person];
@@ -436,12 +529,14 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onPaidByChange(): void {
+    this.clearFormError('payer');
     if (this.newExpensePaidBy && !this.selectedParticipants.includes(this.newExpensePaidBy)) {
       this.selectedParticipants = [...this.selectedParticipants, this.newExpensePaidBy];
     }
   }
 
   setSplitMode(mode: SplitMode): void {
+    this.clearFormError('split');
     this.splitMode = mode;
 
     if (mode === 'amounts') {
@@ -464,6 +559,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   setShare(person: string, value: number | string | null): void {
+    this.clearFormError('split');
     const parsed = value === null || value === '' ? null : Number(value);
     this.newExpenseShares = {
       ...this.newExpenseShares,
@@ -496,7 +592,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const label = difference > 0 ? this.t('amountsMissing') : this.t('amountsOver');
-    return { text: `${label} ${this.formatCurrency(Math.abs(difference) / 100)}`, ok: false };
+    return { text: `${label} ${this.money(Math.abs(difference) / 100)}`, ok: false };
   }
 
   /** Reparte el total del gasto en partes iguales entre todas las personas, centavo por centavo. */
@@ -519,7 +615,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.aliases[person] ?? '';
   }
 
-  startPersonEdit(person: string): void {
+  /** `focusAlias`: se llega desde los resultados, para cargar el alias de quien cobra. */
+  startPersonEdit(person: string, focusAlias = false): void {
     if (this.isSharedView) {
       return;
     }
@@ -527,7 +624,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.editingPerson = person;
     this.personDraftName = person;
     this.personDraftAlias = this.aliasOf(person);
-    setTimeout(() => this.personNameInput?.nativeElement.focus());
+    setTimeout(() => (focusAlias ? this.personAliasInput : this.personNameInput)?.nativeElement.focus());
   }
 
   cancelPersonEdit(): void {
@@ -545,13 +642,13 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     const alias = this.personDraftAlias.trim().slice(0, 40);
 
     if (!newName) {
-      this.showNotice(this.t('enterValidName'), 'warning');
+      this.showNotice(this.t('enterValidName'));
       return;
     }
 
     const isTaken = this.people.some((person) => person !== oldName && person.toLocaleLowerCase() === newName.toLocaleLowerCase());
     if (isTaken) {
-      this.showNotice(this.t('personAlreadyExists'), 'warning');
+      this.showNotice(this.t('personAlreadyExists'));
       return;
     }
 
@@ -580,53 +677,35 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.aliases = alias ? { ...remainingAliases, [newName]: alias } : remainingAliases;
 
     this.editingPerson = null;
-    this.showNotice(this.t('personUpdated'), 'success', true);
+    this.showNotice(this.t('personUpdated'), true);
   }
 
   // --------------------------------------------------------------- gastos
 
   addExpenseItem(): void {
-    if (!this.newExpenseDescription.trim()) {
-      this.showNotice(this.t('enterExpenseDescription'), 'warning');
-      this.expenseDescriptionInput?.nativeElement.focus({ preventScroll: true });
-      return;
-    }
-
-    if (this.newExpenseAmount === null || !(this.newExpenseAmount > 0)) {
-      this.showNotice(this.t('enterValidAmount'), 'warning');
-      return;
-    }
-
-    if (!this.newExpensePaidBy) {
-      this.showNotice(this.t('selectWhoPaid'), 'warning');
+    this.formError = this.findFormError();
+    if (this.formError) {
+      this.focusFormError(this.formError);
       return;
     }
 
     let shares: Record<string, number> | undefined;
 
     if (this.splitMode === 'amounts') {
-      if (!this.sharesAreValid()) {
-        this.showNotice(this.t('amountsMismatch'), 'warning');
-        return;
-      }
-
       shares = {};
-      this.people.forEach((person) => {
+      for (const person of this.people) {
         const value = this.newExpenseShares[person];
         if (value && value > 0) {
-          shares![person] = Math.round(value * 100) / 100;
+          shares[person] = Math.round(value * 100) / 100;
         }
-      });
+      }
     } else if (this.splitMode === 'all') {
       this.selectAllParticipants();
-    } else if (this.selectedParticipants.length === 0) {
-      this.showNotice(this.t('addParticipantsToSplit'), 'warning');
-      return;
     }
 
     const draft = {
       description: this.newExpenseDescription.trim(),
-      amount: Math.round(this.newExpenseAmount * 100) / 100,
+      amount: Math.round((this.newExpenseAmount ?? 0) * 100) / 100,
       paidBy: this.newExpensePaidBy,
       participants: shares ? Object.keys(shares) : [...this.selectedParticipants],
       category: this.selectedCategory,
@@ -637,7 +716,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.saveSnapshotForUndo();
       const editingId = this.editingExpenseId;
       this.expenseItems = this.expenseItems.map((item) => (item.id === editingId ? { id: editingId, ...draft } : item));
-      this.showNotice(this.t('expenseEdited'), 'success', true);
+      this.showNotice(this.t('expenseEdited'), true);
       this.editingExpenseId = null;
     } else {
       this.expenseItems = [...this.expenseItems, { id: this.nextExpenseId++, ...draft }];
@@ -671,6 +750,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    this.dismissNotice(); // el "Deshacer" que hubiera a la vista es de otra acción
     this.removingExpenseIds.add(expenseId);
     setTimeout(() => {
       this.removingExpenseIds.delete(expenseId);
@@ -688,10 +768,11 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.resetExpenseForm();
     }
 
-    this.showNotice(this.t('expenseRemoved'), 'warning', true);
+    this.showNotice(this.t('expenseRemoved'), true);
   }
 
   startExpenseEdit(item: ExpenseItem): void {
+    this.formError = null;
     this.editingExpenseId = item.id;
     this.newExpenseDescription = item.description;
     this.newExpenseAmount = item.amount;
@@ -703,7 +784,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
     setTimeout(() => {
       const input = this.expenseDescriptionInput?.nativeElement;
-      input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      input?.scrollIntoView({ behavior: this.scrollBehavior(), block: 'center' });
       input?.focus({ preventScroll: true });
     });
   }
@@ -714,6 +795,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private resetExpenseForm(): void {
+    this.formError = null;
     this.newExpenseDescription = '';
     this.newExpenseAmount = null;
     this.newExpensePaidBy = '';
@@ -724,12 +806,41 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   canSubmitExpense(): boolean {
-    return this.people.length > 0
-      && !!this.newExpenseDescription.trim()
-      && this.newExpenseAmount !== null
-      && this.newExpenseAmount > 0
-      && !!this.newExpensePaidBy
-      && (this.splitMode === 'amounts' ? this.sharesAreValid() : (this.splitMode === 'all' || this.selectedParticipants.length > 0));
+    return this.people.length > 0 && this.findFormError() === null;
+  }
+
+  /** Primer dato que falta para poder guardar el gasto, en el orden en que se completa el formulario. */
+  private findFormError(): FormError | null {
+    if (!this.newExpenseDescription.trim()) {
+      return { field: 'description', message: this.t('enterExpenseDescription') };
+    }
+    if (this.newExpenseAmount === null || !(this.newExpenseAmount > 0)) {
+      return { field: 'amount', message: this.t('enterValidAmount') };
+    }
+    if (!this.newExpensePaidBy) {
+      return { field: 'payer', message: this.t('selectWhoPaid') };
+    }
+    if (this.splitMode === 'amounts' && !this.sharesAreValid()) {
+      return { field: 'split', message: this.t('amountsMismatch') };
+    }
+    if (this.splitMode === 'custom' && this.selectedParticipants.length === 0) {
+      return { field: 'split', message: this.t('addParticipantsToSplit') };
+    }
+    return null;
+  }
+
+  private focusFormError({ field }: FormError): void {
+    if (field === 'description') {
+      this.expenseDescriptionInput?.nativeElement.focus();
+    } else if (field === 'amount') {
+      this.expenseAmountInput?.nativeElement.focus();
+    }
+  }
+
+  clearFormError(field: FormError['field']): void {
+    if (this.formError?.field === field) {
+      this.formError = null;
+    }
   }
 
   formatExpenseParticipants(expenseItem: ExpenseItem): string {
@@ -738,7 +849,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (expenseItem.shares) {
-      return Object.entries(expenseItem.shares).map(([person, amount]) => `${person} ${this.formatCurrency(amount)}`).join(' · ');
+      return Object.entries(expenseItem.shares).map(([person, amount]) => `${person} ${this.money(amount)}`).join(' · ');
     }
 
     if (this.areAllPeopleIncluded(expenseItem.participants)) {
@@ -756,7 +867,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   clearAll(): void {
     if (!this.hasData) {
-      this.showNotice(this.t('nothingToClear'), 'info');
+      this.showNotice(this.t('nothingToClear'));
       return;
     }
 
@@ -768,6 +879,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.aliases = {};
       this.newPersonName = '';
       this.newPersonAlias = '';
+      this.personError = '';
       this.editingPerson = null;
       this.selectedParticipants = [];
       this.nextExpenseId = 1;
@@ -775,7 +887,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.isSharedView = false;
       this.resetExpenseForm();
 
-      this.showNotice(this.t('allCleared'), 'warning', true);
+      this.showNotice(this.t('allCleared'), true);
       this.analyticsService.track('session_cleared');
       setTimeout(() => this.refocusOrDismissKeyboard(this.newPersonInput?.nativeElement));
     });
@@ -790,7 +902,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (this.people.length === 0) {
-      this.showNotice(this.t('peopleFirst'), 'warning');
+      this.showNotice(this.t('peopleFirst'));
       this.newPersonInput?.nativeElement.focus({ preventScroll: true });
       return;
     }
@@ -812,9 +924,9 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
         const reason = error?.message ?? '';
 
         if (reason === 'not-allowed' || reason === 'service-not-allowed') {
-          this.showNotice(this.t('voiceDenied'), 'warning');
+          this.showNotice(this.t('voiceDenied'));
         } else if (reason !== 'aborted' && reason !== 'no-speech') {
-          this.showNotice(this.t('voiceError'), 'warning');
+          this.showNotice(this.t('voiceError'));
         }
 
         this.changeDetector.markForCheck();
@@ -830,7 +942,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     const parsed = this.voiceInputService.parseExpense(transcript, this.people, this.currentLanguage);
 
     if (!parsed.amount && !parsed.description) {
-      this.showNotice(this.t('voiceNotUnderstood'), 'warning');
+      this.showNotice(this.t('voiceNotUnderstood'));
       return;
     }
 
@@ -854,7 +966,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.onPaidByChange();
-    this.showNotice(this.t('voiceFilled'), 'success');
+    this.showNotice(this.t('voiceFilled'));
     this.analyticsService.track('voice_expense_dictated');
   }
 
@@ -873,6 +985,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.newExpensePaidBy = snapshot.newExpensePaidBy;
     this.splitMode = snapshot.splitMode;
     this.selectedParticipants = [...snapshot.selectedParticipants];
+    this.selectedCategory = snapshot.selectedCategory;
+    this.isSharedView = snapshot.isSharedView;
     this.nextExpenseId = snapshot.nextExpenseId;
     this.editingExpenseId = snapshot.editingExpenseId;
     this.currency = snapshot.currency;
@@ -882,7 +996,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.lastSnapshot = null;
     this.canUndoLastAction = false;
-    this.showNotice(this.t('undoApplied'), 'info');
+    this.showNotice(this.t('undoApplied'));
   }
 
   private saveSnapshotForUndo(): void {
@@ -894,6 +1008,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       newExpensePaidBy: this.newExpensePaidBy,
       splitMode: this.splitMode,
       selectedParticipants: [...this.selectedParticipants],
+      selectedCategory: this.selectedCategory,
+      isSharedView: this.isSharedView,
       nextExpenseId: this.nextExpenseId,
       editingExpenseId: this.editingExpenseId,
       currency: this.currency,
@@ -904,9 +1020,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // -------------------------------------------------------------- avisos
 
-  private showNotice(message: string, type: NoticeType, enableUndo = false): void {
+  private showNotice(message: string, enableUndo = false): void {
     this.uiNotice = message;
-    this.uiNoticeType = type;
     this.canUndoLastAction = enableUndo && !!this.lastSnapshot;
 
     this.clearTimer(this.noticeTimer);
@@ -984,7 +1099,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   shareWhatsApp(): void {
     if (this.expenseItems.length === 0) {
-      this.showNotice(this.t('noExpensesToShare'), 'warning');
+      this.showNotice(this.t('noExpensesToShare'));
       return;
     }
 
@@ -994,7 +1109,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   async copyShareLink(): Promise<void> {
     if (this.expenseItems.length === 0) {
-      this.showNotice(this.t('noExpensesToShare'), 'warning');
+      this.showNotice(this.t('noExpensesToShare'));
       return;
     }
 
@@ -1002,8 +1117,13 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.triggerCopyFeedback();
       this.analyticsService.track('summary_copied');
     } else {
-      this.showNotice(this.t('clipboardUnavailable'), 'warning');
+      this.showNotice(this.t('clipboardUnavailable'));
     }
+  }
+
+  async copyAlias(alias: string): Promise<void> {
+    const copied = await this.copyTextToClipboard(alias);
+    this.showNotice(this.t(copied ? 'aliasCopied' : 'aliasCopyFailed'));
   }
 
   private async copyTextToClipboard(text: string): Promise<boolean> {
@@ -1111,10 +1231,6 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // ----------------------------------------------------------- categorías
 
-  getCategoryOption(cat?: ExpenseCategory): CategoryOption {
-    return this.expenseCategories.find((c) => c.id === (cat || 'other')) || this.expenseCategories[5];
-  }
-
   selectCategory(cat: ExpenseCategory): void {
     this.selectedCategory = cat;
   }
@@ -1134,12 +1250,14 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // ----------------------------------------------------- exportación png
 
-  exportSummaryAsImage(): void {
+  async exportSummaryAsImage(): Promise<void> {
     if (!this.hasData) {
-      this.showNotice(this.t('noExpensesToShare'), 'warning');
+      this.showNotice(this.t('noExpensesToShare'));
       return;
     }
 
+    // El canvas no espera a las tipografías: sin esto, la primera imagen podría salir con la del sistema.
+    await document.fonts?.ready;
     const canvas = renderSummaryCanvas(this.buildSummaryView(), (key) => this.t(key), (amount) => this.formatCurrency(amount));
     if (!canvas) {
       return;
@@ -1150,7 +1268,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     link.href = canvas.toDataURL('image/png');
     link.click();
 
-    this.showNotice(this.t('imageDownloaded'), 'success');
+    this.showNotice(this.t('imageDownloaded'));
     this.analyticsService.track('summary_image_downloaded');
   }
 }

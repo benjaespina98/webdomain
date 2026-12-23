@@ -35,14 +35,7 @@
               "src/googlecece0d7eb7d6e18a.html"
             ],
             "styles": [
-              "node_modules/@fortawesome/fontawesome-free/css/fontawesome.min.css",
-              "node_modules/@fortawesome/fontawesome-free/css/solid.min.css",
-              "node_modules/@fortawesome/fontawesome-free/css/brands.min.css",
-              "node_modules/@fontsource/inter/latin-400.css",
-              "node_modules/@fontsource/inter/latin-500.css",
-              "node_modules/@fontsource/inter/latin-600.css",
-              "node_modules/@fontsource/inter/latin-700.css",
-              "node_modules/@fontsource/inter/latin-800.css",
+              "node_modules/@fontsource-variable/archivo/wdth.css",
               "src/styles.scss"
             ],
             "scripts": [],
@@ -123,14 +116,7 @@
               "src/sitemap.xml"
             ],
             "styles": [
-              "node_modules/@fortawesome/fontawesome-free/css/fontawesome.min.css",
-              "node_modules/@fortawesome/fontawesome-free/css/solid.min.css",
-              "node_modules/@fortawesome/fontawesome-free/css/brands.min.css",
-              "node_modules/@fontsource/inter/latin-400.css",
-              "node_modules/@fontsource/inter/latin-500.css",
-              "node_modules/@fontsource/inter/latin-600.css",
-              "node_modules/@fontsource/inter/latin-700.css",
-              "node_modules/@fontsource/inter/latin-800.css",
+              "node_modules/@fontsource-variable/archivo/wdth.css",
               "src/styles.scss"
             ],
             "scripts": []

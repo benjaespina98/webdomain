@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
-import posthog from 'posthog-js';
-import type { CaptureResult } from 'posthog-js';
+import type { CaptureResult, PostHog } from 'posthog-js';
 import { environment } from '../../environments/environment';
 
 export type AnalyticsEvent =
@@ -61,33 +60,34 @@ export function scrubEvent(event: CaptureResult | null): CaptureResult | null {
   providedIn: 'root'
 })
 export class AnalyticsService {
-  private initialized = false;
+  /** PostHog se descarga aparte, sin demorar el arranque; los eventos esperan a que esté listo. */
+  private client: Promise<PostHog | null> | null = null;
 
   init(): void {
-    if (this.initialized || !environment.posthogApiKey) {
+    if (this.client || !environment.posthogApiKey) {
       return;
     }
 
-    posthog.init(environment.posthogApiKey, {
-      api_host: environment.posthogHost,
-      person_profiles: 'identified_only',
-      persistence: 'localStorage',
-      capture_pageview: false,
-      capture_pageleave: false,
-      autocapture: false,
-      disable_session_recording: true,
-      disable_surveys: true,
-      before_send: scrubEvent
-    });
-
-    this.initialized = true;
+    this.client = import('posthog-js')
+      .then(({ default: posthog }) => {
+        posthog.init(environment.posthogApiKey, {
+          api_host: environment.posthogHost,
+          person_profiles: 'identified_only',
+          persistence: 'localStorage',
+          capture_pageview: false,
+          capture_pageleave: false,
+          autocapture: false,
+          disable_session_recording: true,
+          disable_surveys: true,
+          before_send: scrubEvent
+        });
+        return posthog;
+      })
+      // Sin conexión o con un bloqueador: la app funciona igual, solo no se cuenta el uso.
+      .catch(() => null);
   }
 
   track(event: AnalyticsEvent): void {
-    if (!this.initialized) {
-      return;
-    }
-
-    posthog.capture(event);
+    void this.client?.then((posthog) => posthog?.capture(event));
   }
 }

@@ -9,7 +9,6 @@ export interface TranslationMap {
   expenseTitle: string;
   expensePlaceholder: string;
   amountPlaceholder: string;
-  paidBy: string;
   selectPlaceholder: string;
   splitBetween: string;
   splitModeAll: string;
@@ -31,7 +30,6 @@ export interface TranslationMap {
   aliasHint: string;
   savePerson: string;
   personUpdated: string;
-  hasAlias: string;
   addExpense: string;
   saveChanges: string;
   cancel: string;
@@ -47,11 +45,9 @@ export interface TranslationMap {
   allSettled: string;
   settlementsTitle: string;
   startOver: string;
-  startOverShort: string;
   aboutLink: string;
   coffeeLink: string;
   currencyAria: string;
-  currencyLabel: string;
   currencyPesos: string;
   currencyDollars: string;
   currencyEuros: string;
@@ -92,7 +88,6 @@ export interface TranslationMap {
   ownSessionRestored: string;
   savedSessionBanner: string;
   confirmRestoreSession: string;
-  shareImported: string;
   languageAria: string;
   homeAria: string;
   sharedViewBanner: string;
@@ -111,32 +106,48 @@ export interface TranslationMap {
   personBalancesTitle: string;
   paidTotal: string;
   consumedTotal: string;
-  netBalance: string;
   downloadImage: string;
   categoryTitle: string;
   imageDownloaded: string;
+  appHeading: string;
+  expenseNameLabel: string;
+  peopleHint: string;
+  peopleEmptyHint: string;
+  addAliasToggle: string;
+  perPersonShort: string;
+  whoPutMoney: string;
+  pays: string;
+  copyAlias: string;
+  aliasCopied: string;
+  aliasCopyFailed: string;
+  addAliasFor: string;
+  emptyResultsPeople: string;
+  emptyResultsExpenses: string;
+  balanceReceives: string;
+  balanceOwes: string;
+  balanceEven: string;
+  seeResults: string;
 }
 
 /** Textos de la interfaz por idioma. Para agregar un texto: sumarlo a `TranslationMap` y a ambos idiomas. */
 export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
   es: {
-    peopleTitle: 'Personas',
-    personPlaceholder: 'Nombre. Ej: Ana',
+    peopleTitle: '¿Quiénes son?',
+    personPlaceholder: 'Nombre',
     addPerson: 'Agregar persona',
     addButton: 'Agregar',
-    removePerson: 'Quitar',
-    expenseTitle: 'Nuevo gasto',
+    removePerson: 'Quitar a',
+    expenseTitle: '¿Qué pagaron?',
     expensePlaceholder: 'Cena, nafta, Uber…',
     amountPlaceholder: 'Monto',
-    paidBy: 'Pagó',
     selectPlaceholder: '¿Quién pagó?',
-    splitBetween: 'Se divide entre',
-    splitModeAll: 'Todos',
-    splitModeCustom: 'Elegir',
+    splitBetween: '¿Cómo se divide?',
+    splitModeAll: 'Entre todos',
+    splitModeCustom: 'Entre algunos',
     selectAll: 'Marcar todos',
-    selectNone: 'Limpiar',
+    selectNone: 'Desmarcar todos',
     payerNotIncluded: 'pagó pero no entra en el reparto',
-    splitModeAmounts: 'Personalizado',
+    splitModeAmounts: 'Por montos',
     amountsMissing: 'Faltan',
     amountsOver: 'Te pasaste por',
     amountsOk: 'El total cierra',
@@ -146,38 +157,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     editPerson: 'Editar a',
     personNameLabel: 'Nombre',
     aliasLabel: 'Alias o CBU (opcional)',
-    aliasPlaceholder: 'Ej: ana.mp o CBU',
+    aliasPlaceholder: 'Ej: ana.mp',
     aliasHint: 'Se ve en los resultados y en WhatsApp. No viaja en el enlace.',
     savePerson: 'Guardar',
     personUpdated: 'Datos actualizados',
-    hasAlias: 'Tiene alias cargado',
     addExpense: 'Sumar gasto',
     saveChanges: 'Guardar',
     cancel: 'Cancelar',
     edit: 'Editar',
     remove: 'Eliminar',
     expensesTitle: 'Gastos',
-    editingExpense: 'Editando gasto',
+    editingExpense: 'Editar gasto',
     everyone: 'Todos',
     paidByShort: 'Pagó',
     resultsTitle: 'Resultados',
     totalSpent: 'Gasto total',
     perPerson: 'Promedio por persona',
-    allSettled: 'Todo saldado 🎉',
+    allSettled: 'Están a mano: nadie le debe nada a nadie.',
     settlementsTitle: 'Quién le paga a quién',
     startOver: 'Empezar de cero',
-    startOverShort: 'De cero',
     aboutLink: '¿Qué es dividimos?',
     coffeeLink: 'Invitame un café',
     currencyAria: 'Elegir moneda',
-    currencyLabel: 'Moneda',
     currencyPesos: 'Pesos',
     currencyDollars: 'Dólares',
     currencyEuros: 'Euros',
     copyLink: 'Copiar enlace',
     copied: 'Copiado',
     clipboardUnavailable: 'No se pudo copiar. Copiá el enlace manualmente.',
-    shareWhatsapp: 'Compartir por WhatsApp',
+    shareWhatsapp: 'Mandar por WhatsApp',
     noExpensesToShare: 'No hay gastos para compartir',
     shareTotal: 'Total',
     shareAllSettled: 'Todo saldado 🎉',
@@ -192,9 +200,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     shareLinkError: 'Ese enlace no es válido o es de una versión anterior',
     enterValidName: 'Escribí un nombre',
     personAlreadyExists: 'Esa persona ya está en la lista',
-    enterExpenseDescription: 'Falta el nombre del gasto',
-    enterValidAmount: 'Falta un monto válido',
-    selectWhoPaid: 'Falta indicar quién pagó',
+    enterExpenseDescription: 'Escribí en qué se gastó',
+    enterValidAmount: 'Escribí cuánto salió',
+    selectWhoPaid: 'Elegí quién pagó',
     addParticipantsToSplit: 'Elegí al menos una persona',
     personRemoved: 'Persona eliminada',
     expenseRemoved: 'Gasto eliminado',
@@ -211,14 +219,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     ownSessionRestored: 'Volviste a tu sesión',
     savedSessionBanner: 'Tu sesión anterior sigue guardada.',
     confirmRestoreSession: 'Volver a tu sesión reemplaza la división que estás viendo.',
-    shareImported: 'Sesión compartida importada',
     languageAria: 'Cambiar idioma',
     homeAria: 'Ir al inicio',
-    sharedViewBanner: 'Sesión compartida',
+    sharedViewBanner: 'Te compartieron esta división.',
     importAndEdit: 'Editar una copia',
-    staleSessionBanner: 'Retomaste una sesión de hace {{days}} días.',
-    staleSessionContinue: 'Continuar',
-    staleSessionDiscard: 'Empezar de nuevo',
+    staleSessionBanner: 'Esta división es de hace {{days}} días. ¿Seguís con ella?',
+    staleSessionContinue: 'Seguir',
+    staleSessionDiscard: 'Empezar de cero',
     voiceStart: 'Dictar gasto',
     voiceListening: 'Escuchando…',
     voiceHint: 'Probá: «Ana pagó 12500 de cena»',
@@ -227,32 +234,48 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     voiceError: 'No se pudo usar el micrófono',
     voiceFilled: 'Listo, revisá y confirmá',
     peopleFirst: 'Sumá personas antes de dictar',
-    personBalancesTitle: 'Resumen por persona',
-    paidTotal: 'Pagó',
-    consumedTotal: 'Consumió',
-    netBalance: 'Saldo neto',
-    downloadImage: 'Descargar imagen',
+    personBalancesTitle: 'Cómo quedó cada uno',
+    paidTotal: 'Puso',
+    consumedTotal: 'le tocaba',
+    downloadImage: 'Bajar imagen',
     categoryTitle: 'Categoría',
-    imageDownloaded: 'Imagen descargada'
+    imageDownloaded: 'Imagen descargada',
+    appHeading: 'Dividir gastos',
+    expenseNameLabel: 'Gasto',
+    peopleHint: 'Tocá un nombre para cambiarlo, quitarlo o sumarle un alias.',
+    peopleEmptyHint: 'Sumá a todos los que comparten gastos, también a vos.',
+    addAliasToggle: 'Sumar con alias o CBU',
+    perPersonShort: 'por persona',
+    whoPutMoney: 'Quién puso la plata',
+    pays: 'le paga a',
+    copyAlias: 'Copiar alias',
+    aliasCopied: 'Alias copiado',
+    aliasCopyFailed: 'No se pudo copiar el alias',
+    addAliasFor: 'Agregar alias de',
+    emptyResultsPeople: 'Sumá a la gente y anotá quién pagó qué. Las transferencias aparecen acá, solas.',
+    emptyResultsExpenses: 'Falta el primer gasto. Con uno solo ya se puede calcular.',
+    balanceReceives: 'Recibe',
+    balanceOwes: 'Paga',
+    balanceEven: 'A mano',
+    seeResults: 'Ver quién paga'
   },
   en: {
-    peopleTitle: 'People',
-    personPlaceholder: 'Name. E.g. Ana',
+    peopleTitle: 'Who’s in?',
+    personPlaceholder: 'Name',
     addPerson: 'Add person',
     addButton: 'Add',
     removePerson: 'Remove',
-    expenseTitle: 'New expense',
+    expenseTitle: 'What did you pay for?',
     expensePlaceholder: 'Dinner, fuel, Uber…',
     amountPlaceholder: 'Amount',
-    paidBy: 'Paid by',
     selectPlaceholder: 'Who paid?',
-    splitBetween: 'Split between',
+    splitBetween: 'How is it split?',
     splitModeAll: 'Everyone',
-    splitModeCustom: 'Pick',
+    splitModeCustom: 'Some people',
     selectAll: 'Select all',
-    selectNone: 'Clear',
+    selectNone: 'Clear all',
     payerNotIncluded: 'paid but is not part of the split',
-    splitModeAmounts: 'Custom',
+    splitModeAmounts: 'By amount',
     amountsMissing: 'Missing',
     amountsOver: 'Over by',
     amountsOk: 'The total adds up',
@@ -262,38 +285,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     editPerson: 'Edit',
     personNameLabel: 'Name',
     aliasLabel: 'Alias or bank ID (optional)',
-    aliasPlaceholder: 'E.g. ana.mp or account number',
+    aliasPlaceholder: 'E.g. ana.mp',
     aliasHint: 'Shown in the results and on WhatsApp. Not included in the link.',
     savePerson: 'Save',
     personUpdated: 'Details updated',
-    hasAlias: 'Has an alias saved',
     addExpense: 'Add expense',
     saveChanges: 'Save',
     cancel: 'Cancel',
     edit: 'Edit',
     remove: 'Delete',
     expensesTitle: 'Expenses',
-    editingExpense: 'Editing expense',
+    editingExpense: 'Edit expense',
     everyone: 'Everyone',
     paidByShort: 'Paid by',
     resultsTitle: 'Results',
     totalSpent: 'Total spent',
     perPerson: 'Average per person',
-    allSettled: 'All settled 🎉',
+    allSettled: 'You’re even: nobody owes anything.',
     settlementsTitle: 'Who pays whom',
-    startOver: 'Start from scratch',
-    startOverShort: 'Reset',
+    startOver: 'Start over',
     aboutLink: 'What is dividimos?',
     coffeeLink: 'Buy me a coffee',
     currencyAria: 'Choose currency',
-    currencyLabel: 'Currency',
     currencyPesos: 'Pesos',
     currencyDollars: 'Dollars',
     currencyEuros: 'Euros',
     copyLink: 'Copy link',
     copied: 'Copied',
     clipboardUnavailable: 'Could not copy. Please copy the link manually.',
-    shareWhatsapp: 'Share on WhatsApp',
+    shareWhatsapp: 'Send on WhatsApp',
     noExpensesToShare: 'There are no expenses to share',
     shareTotal: 'Total',
     shareAllSettled: 'All settled 🎉',
@@ -308,9 +328,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     shareLinkError: 'That link is invalid or from an older version',
     enterValidName: 'Type a name',
     personAlreadyExists: 'That person is already on the list',
-    enterExpenseDescription: 'The expense name is missing',
-    enterValidAmount: 'A valid amount is missing',
-    selectWhoPaid: 'Select who paid',
+    enterExpenseDescription: 'Say what it was for',
+    enterValidAmount: 'Enter how much it cost',
+    selectWhoPaid: 'Choose who paid',
     addParticipantsToSplit: 'Pick at least one person',
     personRemoved: 'Person removed',
     expenseRemoved: 'Expense deleted',
@@ -320,21 +340,20 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     undo: 'Undo',
     undoApplied: 'Change undone',
     dismissNotice: 'Dismiss',
-    confirmTitle: 'Start from scratch?',
+    confirmTitle: 'Start over?',
     confirmClearAll: 'People, expenses and aliases will be deleted. You can undo it right after.',
     confirmClear: 'Yes, start over',
     backToMySession: 'Back to my session',
     ownSessionRestored: 'Back to your session',
     savedSessionBanner: 'Your previous session is still saved.',
     confirmRestoreSession: 'Going back to your session replaces the split you are viewing.',
-    shareImported: 'Shared session imported',
     languageAria: 'Change language',
     homeAria: 'Go to home',
-    sharedViewBanner: 'Shared session',
+    sharedViewBanner: 'Someone shared this split with you.',
     importAndEdit: 'Edit a copy',
-    staleSessionBanner: 'You picked up a session from {{days}} days ago.',
-    staleSessionContinue: 'Continue',
-    staleSessionDiscard: 'Start fresh',
+    staleSessionBanner: 'This split is from {{days}} days ago. Keep going?',
+    staleSessionContinue: 'Keep going',
+    staleSessionDiscard: 'Start over',
     voiceStart: 'Dictate expense',
     voiceListening: 'Listening…',
     voiceHint: 'Try: "Ana paid 120 for dinner"',
@@ -343,12 +362,29 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     voiceError: 'Could not use the microphone',
     voiceFilled: 'Done, review and confirm',
     peopleFirst: 'Add people before dictating',
-    personBalancesTitle: 'Balances per person',
+    personBalancesTitle: 'Where everyone stands',
     paidTotal: 'Paid',
-    consumedTotal: 'Consumed',
-    netBalance: 'Net balance',
-    downloadImage: 'Download image',
+    consumedTotal: 'share was',
+    downloadImage: 'Save image',
     categoryTitle: 'Category',
-    imageDownloaded: 'Image downloaded'
+    imageDownloaded: 'Image downloaded',
+    appHeading: 'Split expenses',
+    expenseNameLabel: 'Expense',
+    peopleHint: 'Tap a name to change it, remove it or add an alias.',
+    peopleEmptyHint: 'Add everyone who shares expenses, including yourself.',
+    addAliasToggle: 'Add with a payment alias',
+    perPersonShort: 'per person',
+    whoPutMoney: 'Who put in the money',
+    pays: 'pays',
+    copyAlias: 'Copy alias',
+    aliasCopied: 'Alias copied',
+    aliasCopyFailed: 'Could not copy the alias',
+    addAliasFor: 'Add alias for',
+    emptyResultsPeople: 'Add people and note who paid for what. The transfers show up here on their own.',
+    emptyResultsExpenses: 'Add your first expense. One is enough to work it out.',
+    balanceReceives: 'Gets',
+    balanceOwes: 'Pays',
+    balanceEven: 'Even',
+    seeResults: 'See who pays'
   }
 };

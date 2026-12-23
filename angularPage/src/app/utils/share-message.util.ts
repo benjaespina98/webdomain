@@ -1,12 +1,8 @@
+import { compactMoney } from './amount.util';
 import { FormatMoneyFn, SummaryView, TranslateFn } from './summary-view';
 
 /** Si la lista de gastos supera este largo se omite entera: nunca se recorta ni se resume con "+N más". */
 const MAX_EXPENSE_NAMES_LENGTH = 60;
-
-/** "$ 15.000,00" → "$ 15.000": en un mensaje los centavos en cero sobran. */
-function compactMoney(formatted: string): string {
-  return formatted.replace(/[.,]00$/, '');
-}
 
 /**
  * Nombres de los gastos para el encabezado: "Asado", "Asado y Uber", "Asado, Uber y Vino".
