@@ -1,393 +1,463 @@
-<div class="app" [class.is-shared]="isSharedView" [class.has-summary-bar]="showSummaryBar">
+<div class="app-shell">
 
-  <header class="top">
-    <a routerLink="/app" class="wordmark" [attr.aria-label]="'dividimos? ' + t('homeAria')">dividimos<span>?</span></a>
-    <div class="top-actions">
+  <!-- ── Header ─────────────────────────────────────────────────────── -->
+  <header class="app-header">
+    <a routerLink="/app" class="brand" [attr.aria-label]="t('homeAria')">
+      <img class="brand-icon" src="assets/icons/icon-180x180.png" alt="" width="36" height="36">
+      <span class="brand-name">dividimos?</span>
+    </a>
+
+    <div class="header-actions">
       @if (hasData && !isSharedView) {
-        <button type="button" class="btn-text btn-quiet restart" (click)="clearAll()">
-          <app-icon name="restart" /><span>{{ t('startOver') }}</span>
+        <button type="button" class="restart-btn"
+          (click)="clearAll()" [title]="t('startOver')" [attr.aria-label]="t('startOver')">
+          <i class="fas fa-rotate-left" aria-hidden="true"></i>
+          <span class="restart-btn-label">{{ t('startOver') }}</span>
+          <span class="restart-btn-short" aria-hidden="true">{{ t('startOverShort') }}</span>
         </button>
       }
-      <div class="lang" role="group" [attr.aria-label]="t('languageAria')">
-        <button type="button" [attr.aria-pressed]="currentLanguage === 'es'" (click)="setLanguage('es')">ES</button>
-        <button type="button" [attr.aria-pressed]="currentLanguage === 'en'" (click)="setLanguage('en')">EN</button>
+      <div class="lang-switch" role="group" [attr.aria-label]="t('languageAria')">
+        <button type="button" class="lang-btn" [class.active]="currentLanguage === 'es'"
+        [attr.aria-pressed]="currentLanguage === 'es'" (click)="setLanguage('es')">ES</button>
+        <button type="button" class="lang-btn" [class.active]="currentLanguage === 'en'"
+        [attr.aria-pressed]="currentLanguage === 'en'" (click)="setLanguage('en')">EN</button>
       </div>
     </div>
   </header>
 
-  <h1 class="sr-only">{{ t('appHeading') }}</h1>
-
+  <!-- ── Banners ────────────────────────────────────────────────────── -->
   @if (isSharedView) {
-    <div class="strip">
-      <p>{{ t('sharedViewBanner') }}</p>
-      <div class="strip-actions">
-        <button type="button" class="btn-text" (click)="importAndEdit()">{{ t('importAndEdit') }}</button>
+    <div class="banner banner-shared">
+      <span><i class="fas fa-eye" aria-hidden="true"></i>{{ t('sharedViewBanner') }}</span>
+      <span class="banner-actions">
+        <button type="button" class="banner-btn accent" (click)="importAndEdit()">{{ t('importAndEdit') }}</button>
         @if (canRestoreOwnSession) {
-          <button type="button" class="btn-text" (click)="restoreOwnSession()">{{ t('backToMySession') }}</button>
+          <button type="button" class="banner-btn" (click)="restoreOwnSession()">{{ t('backToMySession') }}</button>
         }
-        <button type="button" class="btn-text btn-quiet" (click)="clearAll()">{{ t('startOver') }}</button>
-      </div>
+        <button type="button" class="banner-btn warn" (click)="clearAll()">{{ t('startOver') }}</button>
+      </span>
     </div>
-  } @else if (canRestoreOwnSession) {
-    <div class="strip">
-      <p>{{ t('savedSessionBanner') }}</p>
-      <div class="strip-actions">
-        <button type="button" class="btn-text" (click)="restoreOwnSession()">{{ t('backToMySession') }}</button>
-      </div>
+  }
+
+  @if (!isSharedView && canRestoreOwnSession) {
+    <div class="banner banner-shared">
+      <span><i class="fas fa-eye" aria-hidden="true"></i>{{ t('savedSessionBanner') }}</span>
+      <span class="banner-actions">
+        <button type="button" class="banner-btn" (click)="restoreOwnSession()">{{ t('backToMySession') }}</button>
+      </span>
     </div>
   }
 
   @if (showStaleSessionBanner) {
-    <div class="strip" role="status">
-      <p>{{ getStaleSessionText() }}</p>
-      <div class="strip-actions">
-        <button type="button" class="btn-text" (click)="dismissStaleBanner()">{{ t('staleSessionContinue') }}</button>
-        <button type="button" class="btn-text btn-quiet" (click)="discardStaleSession()">{{ t('staleSessionDiscard') }}</button>
-      </div>
+    <div class="banner banner-stale" role="alert">
+      <span><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>{{ getStaleSessionText() }}</span>
+      <span class="banner-actions">
+        <button type="button" class="banner-btn" (click)="dismissStaleBanner()">{{ t('staleSessionContinue') }}</button>
+        <button type="button" class="banner-btn warn" (click)="discardStaleSession()">{{ t('staleSessionDiscard') }}</button>
+      </span>
     </div>
   }
 
-  <main class="layout">
-    <!-- Quien abre un enlace viene a ver cuánto tiene que pagar: ahí el resultado va primero. -->
-    @if (isSharedView) { <ng-container [ngTemplateOutlet]="resultsTemplate" /> }
-
-    <div class="work">
-      @if (!isSharedView || expenseItems.length === 0) {
-        <section class="people" aria-labelledby="peopleTitle">
-          <h2 id="peopleTitle">{{ t('peopleTitle') }}</h2>
-
-          @if (people.length > 0) {
-            <ul class="people-list">
-              @for (person of people; track person; let i = $index) {
-                <li [class.removing]="removingPeople.has(person)">
-                  @if (isSharedView) {
-                    <span class="person"><span class="token" aria-hidden="true" [style.--person]="colorAt(i)">{{ initial(person) }}</span>{{ person }}</span>
-                  } @else {
-                    <button type="button" class="person" [class.is-open]="editingPerson === person"
-                      [attr.aria-expanded]="editingPerson === person" [attr.aria-label]="t('editPerson') + ' ' + person"
-                      (click)="editingPerson === person ? cancelPersonEdit() : startPersonEdit(person)">
-                      <span class="token" aria-hidden="true" [style.--person]="colorAt(i)">{{ initial(person) }}</span>
-                      <span class="person-name">{{ person }}</span>
-                    </button>
-                  }
-                </li>
-              }
-            </ul>
-          }
-
-          @if (editingPerson !== null && !isSharedView) {
-            <form class="person-editor" (ngSubmit)="savePersonEdit()" (keydown.escape)="cancelPersonEdit()">
-              <div>
-                <label class="label" for="personDraftName">{{ t('personNameLabel') }}</label>
-                <input #personNameInput id="personDraftName" type="text" class="input" [(ngModel)]="personDraftName" name="personDraftName"
-                  maxlength="24" autocomplete="off" autocapitalize="words">
-              </div>
-              <div>
-                <label class="label" for="personDraftAlias">{{ t('aliasLabel') }}</label>
-                <input #personAliasInput id="personDraftAlias" type="text" class="input" [(ngModel)]="personDraftAlias" name="personDraftAlias"
-                  [placeholder]="t('aliasPlaceholder')" aria-describedby="aliasHint" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
-              </div>
-              <p class="hint" id="aliasHint">{{ t('aliasHint') }}</p>
-              <div class="editor-actions">
-                <button type="submit" class="btn btn-primary">{{ t('savePerson') }}</button>
-                <button type="button" class="btn btn-outline" (click)="cancelPersonEdit()">{{ t('cancel') }}</button>
-                <button type="button" class="btn-text remove-person" (click)="removePerson(editingPerson)">{{ t('removePerson') }} {{ editingPerson }}</button>
-              </div>
-            </form>
-          }
-
-          @if (!isSharedView) {
-            <form class="person-add" (ngSubmit)="addPerson()">
-              <input #newPersonInput type="text" class="input" [(ngModel)]="newPersonName" name="newPersonName"
-                [placeholder]="t('personPlaceholder')" [attr.aria-label]="t('addPerson')"
-                [attr.aria-invalid]="personError ? true : null" [attr.aria-describedby]="personError ? 'personError' : null"
-                (ngModelChange)="personError = ''" autocomplete="off" autocapitalize="words" maxlength="24" enterkeyhint="done">
-              <button type="submit" class="btn" [class.btn-primary]="people.length < 2" [class.btn-outline]="people.length >= 2">
-                <app-icon name="plus" />{{ t('addButton') }}
-              </button>
-              @if (isAliasFieldOpen) {
-                <input type="text" class="input alias-input" [(ngModel)]="newPersonAlias" name="newPersonAlias"
-                  [placeholder]="t('aliasPlaceholder')" [attr.aria-label]="t('aliasLabel')"
-                  maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
-              }
-            </form>
-            @if (personError) { <p class="field-error" id="personError" role="alert">{{ personError }}</p> }
-            <div class="people-foot">
-              <p class="hint">{{ people.length > 0 ? t('peopleHint') : t('peopleEmptyHint') }}</p>
-              @if (!isAliasFieldOpen) {
-                <button type="button" class="btn-text" (click)="isAliasFieldOpen = true">{{ t('addAliasToggle') }}</button>
-              }
-            </div>
-          }
-        </section>
-      }
-
-      @if (people.length > 0 && !isSharedView) {
-        <section class="sheet" [class.is-editing]="editingExpenseId !== null" aria-labelledby="expenseTitle">
-          <div class="section-head">
-            <h2 id="expenseTitle">{{ editingExpenseId !== null ? t('editingExpense') : t('expenseTitle') }}</h2>
-            @if (editingExpenseId !== null) {
-              <button type="button" class="btn-text btn-quiet" (click)="cancelExpenseEdit()">{{ t('cancel') }}</button>
-            }
-          </div>
-
-          <form class="expense-form" (ngSubmit)="addExpenseItem()" novalidate>
-            <div class="field field-description">
-              <label class="label" for="expenseDescription">{{ t('expenseNameLabel') }}</label>
-              <div class="combo">
-                <!-- El emoji se adivina de la descripción; tocarlo permite elegir la categoría a mano. -->
-                <span class="picker">
-                  <span class="picker-emoji" aria-hidden="true">{{ getExpenseEmoji({ description: newExpenseDescription, category: selectedCategory }) }}</span>
-                  <app-icon name="chevron" />
-                  <select [ngModel]="selectedCategory" (ngModelChange)="selectCategory($event)" name="expenseCategory" [attr.aria-label]="t('categoryTitle')">
-                    @for (cat of expenseCategories; track cat.id) {
-                      <option [value]="cat.id">{{ cat.emoji }} {{ currentLanguage === 'es' ? cat.labelEs : cat.labelEn }}</option>
-                    }
-                  </select>
-                </span>
-                <input #expenseDescriptionInput id="expenseDescription" type="text" class="input" [(ngModel)]="newExpenseDescription"
-                  (ngModelChange)="onDescriptionChange($event); clearFormError('description')" name="expenseDescription"
-                  [placeholder]="t('expensePlaceholder')" [attr.aria-invalid]="formError?.field === 'description' ? true : null"
-                  [attr.aria-describedby]="formError?.field === 'description' ? 'formError' : null" autocomplete="off" maxlength="60" enterkeyhint="next">
-                @if (isVoiceSupported) {
-                  <button type="button" class="mic" [class.is-listening]="isListening" (click)="toggleVoiceInput()"
-                    [title]="isListening ? t('voiceListening') : t('voiceStart')"
-                    [attr.aria-label]="isListening ? t('voiceListening') : t('voiceStart')" [attr.aria-pressed]="isListening">
-                    <app-icon [name]="isListening ? 'stop' : 'mic'" />
-                  </button>
-                }
-              </div>
-              @if (isListening) { <p class="hint voice" aria-live="polite">{{ voiceTranscript || t('voiceHint') }}</p> }
-              @if (formError?.field === 'description') { <ng-container [ngTemplateOutlet]="errorText" /> }
-            </div>
-
-            <div class="field field-amount">
-              <label class="label" for="expenseAmount">{{ t('amountPlaceholder') }}</label>
-              <div class="combo">
-                <span class="picker">
-                  <span class="picker-currency" aria-hidden="true">{{ currency }}</span>
-                  <app-icon name="chevron" />
-                  <select [(ngModel)]="currency" name="currency" [attr.aria-label]="t('currencyAria')">
-                    @for (option of currencyOptions; track option) {
-                      <option [value]="option">{{ option }} {{ currencyName(option) }}</option>
-                    }
-                  </select>
-                </span>
-                <input #expenseAmountInput appMoney id="expenseAmount" class="input" [(ngModel)]="newExpenseAmount" name="expenseAmount"
-                  (ngModelChange)="clearFormError('amount')" placeholder="0" [attr.aria-invalid]="formError?.field === 'amount' ? true : null"
-                  [attr.aria-describedby]="formError?.field === 'amount' ? 'formError' : null">
-              </div>
-              @if (formError?.field === 'amount') { <ng-container [ngTemplateOutlet]="errorText" /> }
-            </div>
-
-            <fieldset class="field field-payer" [attr.aria-describedby]="formError?.field === 'payer' ? 'formError' : null">
-              <legend class="label">{{ t('selectPlaceholder') }}</legend>
-              <div class="choices">
-                @for (person of people; track person; let i = $index) {
-                  <label class="choice" [style.--person]="colorAt(i)">
-                    <input type="radio" name="expensePaidBy" [value]="person" [(ngModel)]="newExpensePaidBy" (ngModelChange)="onPaidByChange()">
-                    <span class="token" aria-hidden="true">{{ initial(person) }}</span>
-                    <span class="choice-name">{{ person }}</span>
-                  </label>
-                }
-              </div>
-              @if (formError?.field === 'payer') { <ng-container [ngTemplateOutlet]="errorText" /> }
-            </fieldset>
-
-            <fieldset class="field field-split" [attr.aria-describedby]="formError?.field === 'split' ? 'formError' : null">
-              <legend class="label">{{ t('splitBetween') }}</legend>
-              <div class="segments">
-                @for (mode of splitModes; track mode.id) {
-                  <label>
-                    <input type="radio" name="splitMode" [value]="mode.id" [ngModel]="splitMode" (ngModelChange)="setSplitMode(mode.id)">
-                    <span>{{ t(mode.label) }}</span>
-                  </label>
-                }
-              </div>
-
-              @if (splitMode === 'custom') {
-                <div class="split-detail">
-                  <div class="choices">
-                    @for (person of people; track person; let i = $index) {
-                      <label class="choice" [style.--person]="colorAt(i)">
-                        <input type="checkbox" [name]="'participant-' + person" [ngModel]="isParticipantSelected(person)" (ngModelChange)="toggleParticipant(person)">
-                        <span class="token" aria-hidden="true">{{ initial(person) }}</span>
-                        <span class="choice-name">{{ person }}</span>
-                      </label>
-                    }
-                  </div>
-                  <div class="split-tools">
-                    <button type="button" class="btn-text" (click)="selectAllParticipants()">{{ t('selectAll') }}</button>
-                    <button type="button" class="btn-text" (click)="deselectAllParticipants()">{{ t('selectNone') }}</button>
-                  </div>
-                  @if (!isPayerIncludedInParticipants()) {
-                    <p class="hint">{{ newExpensePaidBy }} {{ t('payerNotIncluded') }}</p>
-                  }
-                </div>
-              }
-
-              @if (splitMode === 'amounts') {
-                <div class="split-detail">
-                  @for (person of people; track person; let i = $index) {
-                    <label class="share">
-                      <span class="token" aria-hidden="true" [style.--person]="colorAt(i)">{{ initial(person) }}</span>
-                      <span class="share-name">{{ person }}</span>
-                      <span class="share-field">
-                        <span aria-hidden="true">{{ currency }}</span>
-                        <input appMoney class="input" [ngModel]="getShare(person)" (ngModelChange)="setShare(person, $event)"
-                          [name]="'share-' + person" placeholder="0" [attr.aria-label]="t('shareOf') + ' ' + person">
-                      </span>
-                    </label>
-                  }
-                  <div class="split-tools">
-                    <button type="button" class="btn-text" (click)="fillSharesEqually()">{{ t('splitEvenly') }}</button>
-                    <p class="shares-status" [class.ok]="sharesStatus().ok" aria-live="polite">{{ sharesStatus().text }}</p>
-                  </div>
-                </div>
-              }
-
-              @if (amountPerParticipant !== null) {
-                <p class="hint per-person">{{ money(amountPerParticipant) }} {{ t('perPersonShort') }}</p>
-              }
-              @if (formError?.field === 'split') { <ng-container [ngTemplateOutlet]="errorText" /> }
-            </fieldset>
-
-            <button type="submit" class="btn btn-primary submit">
-              {{ editingExpenseId !== null ? t('saveChanges') : t('addExpense') }}
-            </button>
-          </form>
-        </section>
-      }
-
-      @if (expenseItems.length > 0) {
-        <section class="expenses" aria-labelledby="expensesTitle">
-          <div class="section-head">
-            <h2 id="expensesTitle">{{ t('expensesTitle') }}</h2>
-            <span class="count">{{ expenseItems.length }}</span>
-          </div>
-          <ul class="expense-list">
-            @for (item of expenseItems; track item.id) {
-              <li [class.is-editing]="item.id === editingExpenseId" [class.removing]="removingExpenseIds.has(item.id)">
-                <span class="expense-emoji" aria-hidden="true">{{ getExpenseEmoji(item) }}</span>
-                <div class="expense-main">
-                  <span class="expense-name">{{ item.description }}</span>
-                  <span class="expense-meta">{{ t('paidByShort') }} {{ item.paidBy }} · {{ formatExpenseParticipants(item) }}</span>
-                </div>
-                <span class="expense-amount">{{ money(item.amount) }}</span>
-                @if (!isSharedView) {
-                  <div class="expense-actions">
-                    <button type="button" class="icon-btn" (click)="startExpenseEdit(item)" [title]="t('edit')" [attr.aria-label]="t('edit') + ': ' + item.description">
-                      <app-icon name="pencil" />
-                    </button>
-                    <button type="button" class="icon-btn" (click)="removeExpenseItem(item.id)" [title]="t('remove')" [attr.aria-label]="t('remove') + ': ' + item.description">
-                      <app-icon name="trash" />
-                    </button>
-                  </div>
-                }
-              </li>
-            }
-          </ul>
-        </section>
+  <!-- ── 1. Personas ────────────────────────────────────────────────── -->
+  <section class="card people-card" [class.is-empty]="people.length === 0">
+    <div class="card-head">
+      <h2 class="card-title">{{ t('peopleTitle') }}</h2>
+      @if (people.length > 0) {
+        <span class="count-badge">{{ people.length }}</span>
       }
     </div>
 
-    @if (!isSharedView) { <ng-container [ngTemplateOutlet]="resultsTemplate" /> }
-  </main>
+    @if (people.length > 0) {
+      <div class="people-row">
+        @for (person of people; track person) {
+          <span class="person-chip"
+            [class.removing]="removingPeople.has(person)" [class.readonly]="isSharedView"
+            [class.editing]="editingPerson === person">
+            @if (!isSharedView) {
+              <button type="button" class="person-chip-name person-chip-edit"
+                (click)="startPersonEdit(person)" [title]="t('editPerson') + ' ' + person"
+              [attr.aria-label]="t('editPerson') + ' ' + person">{{ person }}</button>
+            } @else {
+              <span class="person-chip-name">{{ person }}</span>
+            }
+            @if (aliasOf(person)) {
+              <i class="fas fa-credit-card chip-alias" [title]="t('hasAlias')" aria-hidden="true"></i>
+            }
+            @if (!isSharedView) {
+              <button type="button" class="person-chip-remove" (click)="removePerson(person)"
+                [attr.aria-label]="t('removePerson') + ' ' + person" [title]="t('removePerson')">
+                <i class="fas fa-xmark" aria-hidden="true"></i>
+              </button>
+            }
+          </span>
+        }
+      </div>
+    }
 
-  <footer class="foot">
-    <a routerLink="/about" class="btn-text btn-quiet">{{ t('aboutLink') }}</a>
+    @if (!isSharedView) {
+      <form class="person-add" (ngSubmit)="addPerson()">
+        <input #newPersonInput type="text" class="input person-input" [(ngModel)]="newPersonName" name="newPersonName"
+          [placeholder]="t('personPlaceholder')" [attr.aria-label]="t('addPerson')"
+          autocomplete="off" autocapitalize="words" maxlength="24">
+        <button type="submit" class="person-add-btn" [title]="t('addPerson')">
+          <i class="fas fa-plus" aria-hidden="true"></i>
+          <span>{{ t('addButton') }}</span>
+        </button>
+        <input type="text" class="input person-alias-input" [(ngModel)]="newPersonAlias" name="newPersonAlias"
+          [placeholder]="t('aliasLabel')" [attr.aria-label]="t('aliasLabel')"
+          maxlength="40" autocomplete="off" autocapitalize="off">
+      </form>
+    }
+
+    @if (editingPerson !== null && !isSharedView) {
+      <form class="person-editor" (ngSubmit)="savePersonEdit()"
+        (keydown.escape)="cancelPersonEdit()">
+        <label class="person-editor-field">
+          <span>{{ t('personNameLabel') }}</span>
+          <input #personNameInput type="text" class="input" [(ngModel)]="personDraftName" name="personDraftName"
+            maxlength="24" autocomplete="off" autocapitalize="words">
+        </label>
+        <label class="person-editor-field">
+          <span>{{ t('aliasLabel') }}</span>
+          <input type="text" class="input" [(ngModel)]="personDraftAlias" name="personDraftAlias"
+            [placeholder]="t('aliasPlaceholder')" maxlength="40" autocomplete="off" autocapitalize="off">
+        </label>
+        <p class="person-editor-hint">{{ t('aliasHint') }}</p>
+        <div class="person-editor-actions">
+          <button type="button" class="btn-ghost" (click)="cancelPersonEdit()">{{ t('cancel') }}</button>
+          <button type="submit" class="btn-primary">{{ t('savePerson') }}</button>
+        </div>
+      </form>
+    }
+
+  </section>
+
+  <!-- ── 2. Nuevo gasto ─────────────────────────────────────────────── -->
+  @if (people.length > 0 && !isSharedView) {
+    <section class="card expense-card"
+      [class.is-editing]="editingExpenseId !== null">
+      <div class="card-head">
+        <h2 class="card-title">{{ editingExpenseId !== null ? t('editingExpense') : t('expenseTitle') }}</h2>
+        @if (editingExpenseId !== null) {
+          <button type="button" class="link-btn" (click)="cancelExpenseEdit()">
+            {{ t('cancel') }}
+          </button>
+        }
+      </div>
+      <form (ngSubmit)="addExpenseItem()">
+        <div class="expense-grid">
+          <div class="field field-description">
+            <input #expenseDescriptionInput type="text" class="input" [(ngModel)]="newExpenseDescription"
+              (ngModelChange)="onDescriptionChange($event)"
+              name="expenseDescription" [placeholder]="t('expensePlaceholder')"
+              [attr.aria-label]="t('expenseTitle')" autocomplete="off" maxlength="60">
+            @if (isVoiceSupported) {
+              <button type="button" class="mic-btn" [class.listening]="isListening"
+                (click)="toggleVoiceInput()" [title]="isListening ? t('voiceListening') : t('voiceStart')"
+                [attr.aria-label]="isListening ? t('voiceListening') : t('voiceStart')"
+                [attr.aria-pressed]="isListening">
+                <i class="fas" [ngClass]="isListening ? 'fa-stop' : 'fa-microphone'" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+          <div class="field field-amount">
+            <span class="currency-prefix" aria-hidden="true">{{ currency }}</span>
+            <input type="number" class="input has-prefix" [(ngModel)]="newExpenseAmount" name="expenseAmount"
+              [placeholder]="t('amountPlaceholder')" [attr.aria-label]="t('amountPlaceholder')"
+              step="0.01" min="0" inputmode="decimal">
+          </div>
+          <div class="field field-payer">
+            <select class="input select" [(ngModel)]="newExpensePaidBy" (ngModelChange)="onPaidByChange()"
+              name="expensePaidBy" [attr.aria-label]="t('paidBy')">
+              <option value="">{{ t('selectPlaceholder') }}</option>
+              @for (person of people; track person) {
+                <option [value]="person">{{ person }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <!-- Categoría de gasto -->
+        <div class="split-row currency-row">
+        <span class="split-label">{{ t('currencyLabel') }}</span>
+        <div class="segmented currency-segmented" role="group" [attr.aria-label]="t('currencyAria')">
+          @for (option of currencyOptions; track option) {
+            <button type="button" class="segment" [class.active]="currency === option"
+              [attr.aria-pressed]="currency === option" (click)="currency = option">
+              <span class="currency-symbol">{{ option }}</span>
+              <span class="currency-name">{{ currencyName(option) }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="category-row">
+          <span class="category-label">{{ t('categoryTitle') }}</span>
+          <div class="category-chips" role="radiogroup" [attr.aria-label]="t('categoryTitle')">
+            @for (cat of expenseCategories; track cat.id) {
+              <button type="button" class="category-chip"
+                [class.active]="selectedCategory === cat.id" (click)="selectCategory(cat.id)"
+                [title]="currentLanguage === 'es' ? cat.labelEs : cat.labelEn">
+                <span class="cat-emoji">{{ cat.emoji }}</span>
+                <span class="cat-label">{{ currentLanguage === 'es' ? cat.labelEs : cat.labelEn }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        @if (isListening) {
+          <div class="voice-live" aria-live="polite">
+            <span class="voice-pulse" aria-hidden="true"></span>
+            <span class="voice-text">{{ voiceTranscript || t('voiceHint') }}</span>
+          </div>
+        }
+        <div class="split-row">
+          <span class="split-label">{{ t('splitBetween') }}</span>
+          <div class="segmented" role="group" [attr.aria-label]="t('splitBetween')">
+            <button type="button" class="segment" [class.active]="splitMode === 'all'"
+            [attr.aria-pressed]="splitMode === 'all'" (click)="setSplitMode('all')">{{ t('splitModeAll') }}</button>
+            <button type="button" class="segment" [class.active]="splitMode === 'custom'"
+            [attr.aria-pressed]="splitMode === 'custom'" (click)="setSplitMode('custom')">{{ t('splitModeCustom') }}</button>
+            <button type="button" class="segment" [class.active]="splitMode === 'amounts'"
+            [attr.aria-pressed]="splitMode === 'amounts'" (click)="setSplitMode('amounts')">{{ t('splitModeAmounts') }}</button>
+          </div>
+        </div>
+        @if (splitMode === 'custom') {
+          <div class="picker">
+            <div class="picker-grid">
+              @for (person of people; track person) {
+                <button type="button" class="picker-chip"
+                  [class.selected]="isParticipantSelected(person)" [attr.aria-pressed]="isParticipantSelected(person)"
+                  (click)="toggleParticipant(person)">
+                  <i class="fas fa-check picker-check" aria-hidden="true"></i>
+                  <span class="picker-name">{{ person }}</span>
+                </button>
+              }
+            </div>
+            <div class="picker-actions">
+              <button type="button" class="link-btn" (click)="selectAllParticipants()">{{ t('selectAll') }}</button>
+              <button type="button" class="link-btn" (click)="deselectAllParticipants()">{{ t('selectNone') }}</button>
+            </div>
+            @if (!isPayerIncludedInParticipants()) {
+              <p class="warn-line">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                {{ newExpensePaidBy }} {{ t('payerNotIncluded') }}
+              </p>
+            }
+          </div>
+        }
+        @if (splitMode === 'amounts') {
+          <div class="amounts">
+            @for (person of people; track person) {
+              <div class="amounts-row">
+                <span class="amounts-name">{{ person }}</span>
+                <div class="amounts-field">
+                  <span class="amounts-currency" aria-hidden="true">{{ currency }}</span>
+                  <input type="number" class="input has-prefix" [ngModel]="getShare(person)"
+                    (ngModelChange)="setShare(person, $event)" [name]="'share-' + person"
+                    placeholder="0" step="0.01" min="0" inputmode="decimal"
+                    [attr.aria-label]="t('shareOf') + ' ' + person">
+                </div>
+              </div>
+            }
+            <div class="amounts-status" [class.ok]="sharesStatus().ok" aria-live="polite">
+              <span>{{ sharesStatus().text }}</span>
+              <button type="button" class="link-btn" (click)="fillSharesEqually()">{{ t('splitEvenly') }}</button>
+            </div>
+          </div>
+        }
+        <button type="submit" class="btn-primary btn-block" [class.incomplete]="!canSubmitExpense()">
+          <i class="fas" [ngClass]="editingExpenseId !== null ? 'fa-check' : 'fa-plus'" aria-hidden="true"></i>
+          {{ editingExpenseId !== null ? t('saveChanges') : t('addExpense') }}
+        </button>
+      </form>
+    </section>
+  }
+
+  <!-- ── 3. Lista de gastos ─────────────────────────────────────────── -->
+  @if (expenseItems.length > 0) {
+    <section class="card list-card">
+      <div class="card-head">
+        <h2 class="card-title">{{ t('expensesTitle') }}</h2>
+        @if (expenseItems.length > 0) {
+          <span class="count-badge">{{ expenseItems.length }}</span>
+        }
+      </div>
+      @if (expenseItems.length > 0) {
+        <ul class="expense-list">
+          @for (item of expenseItems; track item.id) {
+            <li class="expense-item"
+              [class.is-editing]="item.id === editingExpenseId" [class.removing]="removingExpenseIds.has(item.id)">
+              <div class="expense-main">
+                <span class="expense-name">
+                  <span class="cat-icon-badge" [title]="currentLanguage === 'es' ? getCategoryOption(item.category).labelEs : getCategoryOption(item.category).labelEn">
+                    {{ getExpenseEmoji(item) }}
+                  </span>
+                  {{ item.description }}
+                </span>
+                <span class="expense-meta">{{ t('paidByShort') }} {{ item.paidBy }} · {{ formatExpenseParticipants(item) }}</span>
+              </div>
+              <span class="expense-amount">{{ formatCurrency(item.amount) }}</span>
+              @if (!isSharedView) {
+                <div class="expense-actions">
+                  <button type="button" class="icon-btn" (click)="startExpenseEdit(item)"
+                    [title]="t('edit')" [attr.aria-label]="t('edit') + ': ' + item.description">
+                    <i class="fas fa-pen" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="icon-btn danger-ghost" (click)="removeExpenseItem(item.id)"
+                    [title]="t('remove')" [attr.aria-label]="t('remove') + ': ' + item.description">
+                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <!-- ── 4. Resultados ──────────────────────────────────────────────── -->
+  @if (expenseItems.length > 0) {
+    <section class="card results-card">
+      <div class="card-head">
+        <h2 class="card-title">{{ t('resultsTitle') }}</h2>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi">
+          <span class="kpi-label">{{ t('totalSpent') }}</span>
+          <strong class="kpi-value">{{ formatCurrency(totalExpense) }}</strong>
+        </div>
+        @if (hasEvenSplit) {
+          <div class="kpi">
+            <span class="kpi-label">{{ t('perPerson') }}</span>
+            <strong class="kpi-value">{{ formatCurrency(averageSpent) }}</strong>
+          </div>
+        } @else {
+          <div class="kpi">
+            <span class="kpi-label">{{ t('expensesTitle') }}</span>
+            <strong class="kpi-value">{{ expenseItems.length }}</strong>
+          </div>
+        }
+        <!-- Con gastos entre grupos distintos de personas, un promedio por persona confunde: mostramos la cantidad de gastos. -->
+      </div>
+      <!-- Resumen de balances por persona -->
+      @if (personBalances.length > 0) {
+        <h3 class="subsection-title">{{ t('personBalancesTitle') }}</h3>
+      }
+      @if (personBalances.length > 0) {
+        <ul class="person-balance-list">
+          @for (pb of personBalances; track pb.person) {
+            <li class="person-balance-item">
+              <div class="pb-info">
+                <span class="avatar pb-avatar">{{ pb.person.charAt(0) }}</span>
+                <span class="pb-name">{{ pb.person }}</span>
+              </div>
+              <div class="pb-details">
+                <span class="pb-sub"><span class="pb-sub-label">{{ t('paidTotal') }}:</span> {{ formatCurrency(pb.totalPaid) }}</span>
+                <span class="pb-sub"><span class="pb-sub-label">{{ t('consumedTotal') }}:</span> {{ formatCurrency(pb.totalConsumed) }}</span>
+              </div>
+              <div class="pb-badge" [class.positive]="pb.netBalance > 0" [class.negative]="pb.netBalance < 0" [class.neutral]="pb.netBalance === 0">
+                {{ pb.netBalance > 0 ? '+' : '' }}{{ formatCurrency(pb.netBalance) }}
+              </div>
+            </li>
+          }
+        </ul>
+      }
+      @if (results.length > 0) {
+        <h3 class="subsection-title">{{ t('settlementsTitle') }}</h3>
+      }
+      @if (results.length > 0) {
+        <ul class="settlement-list">
+          @for (result of results; track result.debtor + result.creditor) {
+            <li class="settlement">
+              <span class="party">
+                <span class="avatar debtor">{{ result.debtor.charAt(0) }}</span>
+                <span class="party-name">{{ result.debtor }}</span>
+              </span>
+              <span class="flow">
+                <span class="flow-amount">{{ formatCurrency(result.amount) }}</span>
+                <span class="flow-line" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+              </span>
+              <span class="party">
+                <span class="avatar creditor">{{ result.creditor.charAt(0) }}</span>
+                <span class="party-text">
+                  <span class="party-name">{{ result.creditor }}</span>
+                  @if (aliasOf(result.creditor)) {
+                    <span class="party-alias">{{ aliasOf(result.creditor) }}</span>
+                  }
+                </span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+      @if (results.length === 0) {
+        <p class="settled-line">
+          <i class="fas fa-circle-check" aria-hidden="true"></i>{{ t('allSettled') }}
+        </p>
+      }
+      <div class="share-row">
+        <button type="button" class="btn-share copy" [class.done]="isCopyLinkDone" (click)="copyShareLink()"
+          [attr.aria-label]="isCopyLinkDone ? t('copied') : t('copyLink')">
+          <i class="fas" [ngClass]="isCopyLinkDone ? 'fa-check' : 'fa-link'" aria-hidden="true"></i>
+          <span>{{ isCopyLinkDone ? t('copied') : t('copyLink') }}</span>
+        </button>
+        <button type="button" class="btn-share whatsapp" (click)="shareWhatsApp()" [attr.aria-label]="t('shareWhatsapp')">
+          <i class="fab fa-whatsapp" aria-hidden="true"></i>
+          <span>WhatsApp</span>
+        </button>
+        <button type="button" class="btn-share image" (click)="exportSummaryAsImage()" [attr.aria-label]="t('downloadImage')">
+          <i class="fas fa-file-image" aria-hidden="true"></i>
+          <span>{{ t('downloadImage') }}</span>
+        </button>
+      </div>
+    </section>
+
+    <a class="made-by" href="https://www.instagram.com/200ok.dev/" target="_blank" rel="noopener" aria-label="200ok.dev en Instagram">
+      <span>made by</span>
+      <img src="assets/200ok-logo.svg" alt="200ok.dev" loading="lazy" height="16" />
+    </a>
+  }
+
+  <footer class="app-footer">
+    <a routerLink="/about" class="about-link about-main">{{ t('aboutLink') }}</a>
     <!-- Solo aparece después de usar la app (hay datos) y no en una sesión compartida que se está mirando. -->
     @if (coffeeUrl && hasData && !isSharedView) {
-      <a class="btn-text btn-quiet" [href]="coffeeUrl" target="_blank" rel="noopener noreferrer" (click)="trackCoffeeClick()">{{ t('coffeeLink') }}</a>
+      <span class="footer-dot" aria-hidden="true">·</span>
+      <a class="about-link coffee-link" [href]="coffeeUrl" target="_blank" rel="noopener noreferrer"
+        (click)="trackCoffeeClick()">☕ {{ t('coffeeLink') }}</a>
     }
-    <a class="made-by" href="https://www.instagram.com/200ok.dev/" target="_blank" rel="noopener" aria-label="200ok.dev en Instagram">
-      <span>made by</span><img src="assets/200ok-logo.svg" alt="200ok.dev" loading="lazy" width="103" height="24">
-    </a>
   </footer>
 
-  @if (showSummaryBar) {
-    <button type="button" class="summary-bar" (click)="scrollToResults()">
-      <span><small>{{ t('totalSpent') }}</small><strong>{{ money(totalExpense) }}</strong></span>
-      <span class="summary-cta">{{ t('seeResults') }}<app-icon name="down" /></span>
-    </button>
-  }
-
+  <!-- ── Toast flotante ─────────────────────────────────────────────── -->
   <div class="toast-layer" aria-live="polite" aria-atomic="true">
     @if (uiNotice) {
-      <div class="toast">
-        <span>{{ uiNotice }}</span>
-        @if (canUndoLastAction) { <button type="button" class="toast-undo" (click)="undoLastAction()">{{ t('undo') }}</button> }
-        <button type="button" class="toast-close" (click)="dismissNotice()" [attr.aria-label]="t('dismissNotice')"><app-icon name="close" /></button>
+      <div class="toast" [class.success]="uiNoticeType === 'success'"
+        [class.warning]="uiNoticeType === 'warning'" [class.info]="uiNoticeType === 'info'">
+        <i class="fas toast-icon"
+          [ngClass]="uiNoticeType === 'success' ? 'fa-circle-check' : uiNoticeType === 'warning' ? 'fa-circle-exclamation' : 'fa-circle-info'"
+        aria-hidden="true"></i>
+        <span class="toast-text">{{ uiNotice }}</span>
+        @if (canUndoLastAction) {
+          <button type="button" class="toast-undo" (click)="undoLastAction()">{{ t('undo') }}</button>
+        }
+        <button type="button" class="toast-close" (click)="dismissNotice()" [attr.aria-label]="t('dismissNotice')">
+          <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
       </div>
     }
   </div>
 
+  <!-- ── Confirmación ───────────────────────────────────────────────── -->
   @if (pendingConfirm) {
-    <dialog appModal class="modal" aria-labelledby="confirmTitle" aria-describedby="confirmBody" (cancel)="$event.preventDefault(); cancelConfirm()">
-      <h2 id="confirmTitle">{{ pendingConfirm.title }}</h2>
-      <p id="confirmBody">{{ pendingConfirm.message }}</p>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-outline" (click)="cancelConfirm()">{{ t('cancel') }}</button>
-        <button type="button" class="btn btn-danger" (click)="acceptConfirm()">{{ pendingConfirm.acceptLabel }}</button>
+    <div class="modal-overlay" (click)="cancelConfirm()">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" (click)="$event.stopPropagation()">
+        <h2 class="modal-title" id="confirmTitle">{{ pendingConfirm.title }}</h2>
+        <p class="modal-body">{{ pendingConfirm.message }}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" (click)="cancelConfirm()">{{ t('cancel') }}</button>
+          <button type="button" class="btn-danger" (click)="acceptConfirm()" autofocus>{{ pendingConfirm.acceptLabel }}</button>
+        </div>
       </div>
-    </dialog>
+    </div>
   }
 </div>
-
-<ng-template #errorText><p class="field-error" id="formError" role="alert">{{ formError?.message }}</p></ng-template>
-
-<ng-template #resultsTemplate>
-  <section #resultsPanel class="panel" [class.is-empty]="expenseItems.length === 0" tabindex="-1" aria-labelledby="resultsTitle">
-    @if (expenseItems.length === 0) {
-      <h2 id="resultsTitle">{{ t('settlementsTitle') }}</h2>
-      <p class="panel-empty">{{ people.length === 0 ? t('emptyResultsPeople') : t('emptyResultsExpenses') }}</p>
-    } @else {
-      <div class="total">
-        <span>{{ t('totalSpent') }}</span>
-        <strong [class.is-long]="money(totalExpense).length > 12">{{ money(totalExpense) }}</strong>
-        <!-- Con gastos entre grupos distintos de personas, un promedio por persona confunde. -->
-        @if (hasEvenSplit) { <span>{{ money(averageSpent) }} {{ t('perPersonShort') }}</span> }
-      </div>
-
-      <app-split-bar [balances]="personBalances" [people]="people" [label]="t('whoPutMoney')" />
-      <p class="bar-caption" aria-hidden="true">{{ t('whoPutMoney') }}</p>
-
-      <h2 id="resultsTitle">{{ t('settlementsTitle') }}</h2>
-      @if (results.length > 0) {
-        <app-transfer-list [results]="results" [people]="people" [format]="money" [pays]="t('pays')" [aliases]="aliases"
-          [copyLabel]="t('copyAlias')" [addLabel]="isSharedView ? '' : t('addAliasFor')"
-          (copyAlias)="copyAlias($event)" (addAlias)="startPersonEdit($event, true)" />
-      } @else {
-        <p class="panel-empty">{{ t('allSettled') }}</p>
-      }
-
-      <div class="share-actions">
-        <button type="button" class="btn btn-whatsapp" (click)="shareWhatsApp()"><app-icon name="whatsapp" />{{ t('shareWhatsapp') }}</button>
-        <button type="button" class="btn btn-panel" (click)="copyShareLink()">
-          <app-icon [name]="isCopyLinkDone ? 'check' : 'link'" /><span aria-live="polite">{{ isCopyLinkDone ? t('copied') : t('copyLink') }}</span>
-        </button>
-        <button type="button" class="btn btn-panel" (click)="exportSummaryAsImage()"><app-icon name="download" />{{ t('downloadImage') }}</button>
-      </div>
-
-      <h3>{{ t('personBalancesTitle') }}</h3>
-      <ul class="balances">
-        @for (balance of personBalances; track balance.person) {
-          <li>
-            <span class="token" aria-hidden="true" [style.--person]="colorOf(balance.person)">{{ initial(balance.person) }}</span>
-            <div class="balance-main">
-              <span class="balance-name">{{ balance.person }}</span>
-              <span class="balance-meta">{{ t('paidTotal') }} {{ money(balance.totalPaid) }}, {{ t('consumedTotal') }} {{ money(balance.totalConsumed) }}</span>
-            </div>
-            @if (balance.netBalance === 0) {
-              <span class="net">{{ t('balanceEven') }}</span>
-            } @else {
-              <span class="net" [class.positive]="balance.netBalance > 0">
-                <small>{{ balance.netBalance > 0 ? t('balanceReceives') : t('balanceOwes') }}</small>{{ money(abs(balance.netBalance)) }}
-              </span>
-            }
-          </li>
-        }
-      </ul>
-    }
-  </section>
-</ng-template>

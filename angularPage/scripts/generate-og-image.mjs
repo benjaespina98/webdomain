@@ -13,44 +13,47 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2] ?? join(root, 'src', 'og-image.png');
 
 const dataUri = (file, mime) => `data:${mime};base64,${readFileSync(join(root, file)).toString('base64')}`;
-const font = dataUri('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2', 'font/woff2');
+const icon = dataUri('src/assets/icons/icon-192x192.png', 'image/png');
+const font = (weight) => dataUri(`node_modules/@fontsource/inter/files/inter-latin-${weight}-normal.woff2`, 'font/woff2');
 
-// Margen seguro de 60 px y texto grande: se ve como miniatura en un chat. Los datos del ejemplo son inventados.
-const transfer = (from, to, fromColor, toColor, amount) => `<div class="row">
-  <span class="pair" style="background:linear-gradient(106deg, ${fromColor} 0 47%, transparent 47% 53%, ${toColor} 53%)"><i>${from[0]}</i><i>${to[0]}</i></span>
-  <span><small>${from} le paga a ${to}</small><strong>${amount}</strong></span></div>`;
-
+// Margen seguro de 60 px en todos los lados y texto de 40 px o más. Los datos del ejemplo son inventados.
 const html = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><style>
-@font-face { font-family: Archivo; font-weight: 100 900; font-stretch: 62% 125%; src: url(${font}) format('woff2'); }
+@font-face { font-family: Inter; font-weight: 600; src: url(${font(600)}) format('woff2'); }
+@font-face { font-family: Inter; font-weight: 800; src: url(${font(800)}) format('woff2'); }
 * { box-sizing: border-box; margin: 0; }
 body {
-  width: 1200px; height: 630px; overflow: hidden; font-family: Archivo, sans-serif;
-  display: grid; grid-template-columns: 1fr 500px; background: #080d1c; color: #eef2f9;
+  width: 1200px; height: 630px; padding: 60px; overflow: hidden;
+  font-family: Inter, sans-serif; color: #f1f5f9;
+  background:
+    radial-gradient(ellipse 620px 420px at 100% 0%, rgba(124, 58, 237, 0.38), transparent 70%),
+    radial-gradient(ellipse 520px 380px at 0% 100%, rgba(139, 92, 246, 0.2), transparent 70%),
+    #080d1c;
+  display: grid; grid-template-columns: 1fr 420px; column-gap: 56px; align-items: center;
 }
-main { padding: 60px 0 60px 60px; display: flex; flex-direction: column; justify-content: space-between; }
-.brand { font-size: 44px; font-weight: 750; font-stretch: 118%; letter-spacing: -0.03em; }
-.brand span { color: #a78bfa; }
-h1 { font-size: 92px; line-height: 0.98; font-weight: 800; font-stretch: 114%; letter-spacing: -0.04em; }
-p { font-size: 34px; font-weight: 500; color: #a7b4c8; }
-aside { padding: 60px 52px; background: #1e1b4b; color: #ffffff; display: flex; flex-direction: column; justify-content: center; }
-.bar { display: flex; gap: 6px; height: 76px; overflow: hidden; border-radius: 14px; margin-bottom: 26px; }
-.bar b { transform: skewX(-16deg); }
-.row { display: flex; align-items: center; gap: 24px; padding: 26px 0; border-top: 2px solid rgba(139, 92, 246, 0.55); }
-.pair { flex: none; display: flex; justify-content: space-between; align-items: center; width: 104px; height: 74px; padding: 0 18px; border-radius: 14px; color: #080d1c; font-size: 30px; font-weight: 700; }
-.pair i { font-style: normal; }
-small { display: block; font-size: 27px; color: #cbd5e1; }
-strong { font-size: 50px; line-height: 1.15; font-stretch: 106%; letter-spacing: -0.02em; }
+.brand { display: flex; align-items: center; gap: 20px; margin-bottom: 36px; }
+.brand img { width: 72px; height: 72px; border-radius: 18px; }
+.brand span { font-size: 48px; font-weight: 800; color: #c4b5fd; letter-spacing: -0.5px; }
+h1 { font-size: 66px; line-height: 1.08; font-weight: 800; letter-spacing: -1.5px; }
+h1 em { font-style: normal; color: #a78bfa; }
+p { margin-top: 28px; font-size: 40px; line-height: 1.25; font-weight: 600; color: #a7b4c8; }
+.card {
+  border: 2px solid rgba(139, 92, 246, 0.45); border-radius: 28px; padding: 32px 36px;
+  background: rgba(15, 23, 42, 0.85);
+}
+.row + .row { margin-top: 28px; padding-top: 28px; border-top: 2px solid rgba(148, 163, 184, 0.2); }
+.who { font-size: 40px; font-weight: 600; color: #e2e8f0; }
+.who b { color: #a78bfa; font-weight: 800; padding: 0 6px; }
+.amount { margin-top: 6px; font-size: 56px; font-weight: 800; color: #34d399; letter-spacing: -1px; }
 </style></head><body>
 <main>
-  <div class="brand">dividimos<span>?</span></div>
-  <h1>Dividí los gastos sin hacer cuentas</h1>
-  <p>Gratis y sin registro</p>
+  <div class="brand"><img src="${icon}" alt=""><span>dividimos?</span></div>
+  <h1>Dividí gastos<br>grupales<br><em>sin registro</em></h1>
+  <p>Mirá quién le paga a quién.</p>
 </main>
-<aside>
-  <div class="bar"><b style="flex:45;background:#a78bfa;margin-left:-16px"></b><b style="flex:20;background:#fcd34d"></b><b style="flex:12;background:#6ee7b7;margin-right:-16px"></b></div>
-  ${transfer('Carla', 'Ana', '#6ee7b7', '#a78bfa', '$ 13.667')}
-  ${transfer('Bruno', 'Ana', '#fcd34d', '#a78bfa', '$ 5.667')}
+<aside class="card">
+  <div class="row"><div class="who">Carla<b>→</b>Ana</div><div class="amount">$ 13.667</div></div>
+  <div class="row"><div class="who">Bruno<b>→</b>Ana</div><div class="amount">$ 5.667</div></div>
 </aside>
 </body></html>`;
 

@@ -18,25 +18,10 @@ dividimos? is a static single page application. There is no backend and no datab
 | `split/` | Main screen. The component renders the UI and calls the services and utilities below. |
 | `landing/` | Landing page and the guard that decides when to show it. |
 | `share/` | Import of shared links. |
-| `ui/` | Small shared pieces: icons, the split bar, the transfer list, the amount field and the modal directive. |
 | `services/` | State, persistence, share links, language, analytics, SEO, voice input. |
-| `utils/` | Pure functions: settlement, amount parsing, person colors, share message, PNG summary, expense guessing. |
+| `utils/` | Pure functions: settlement, share message, PNG summary, expense guessing. |
 | `models/` | Types and the expense categories. |
 | `i18n/` | Spanish and English strings and a test that keeps both in sync. |
-
-Each route is loaded on demand, and PostHog is downloaded separately after startup.
-
-## Visual design
-
-- Tokens (color, shape, type) live in `src/styles.scss`. There is a single dark theme (slate blue and violet).
-- The interface is neutral and the color comes from the people: everyone gets a color by their position in the list (`utils/person-color.util.ts`), used in the list, the bar, the transfers and the PNG. The name is always shown next to it.
-- The split bar, cut diagonally like the slash in the `d/` logo, shows how much each person put in.
-- The results are the only dark block on the screen. They sit beside the form on wide screens. In a shared view they come first.
-- Typeface: Archivo (variable), self hosted.
-
-## Amounts
-
-`utils/amount.util.ts` reads amounts as people type them. A number field reads `12.500` as 12.5, but in Argentina the dot separates thousands, so a single separator followed by exactly three digits counts as thousands. `ui/money-input.directive.ts` shows the formatted number when leaving the field.
 
 ## State and persistence
 
@@ -61,7 +46,7 @@ Each route is loaded on demand, and PostHog is downloaded separately after start
 ## WhatsApp message and PNG summary
 
 - `utils/share-message.util.ts` builds a short message: total, one line per transfer, the alias of whoever collects, and the link.
-- `utils/summary-image.util.ts` draws a PNG summary on a `canvas`, with the same look as the results panel.
+- `utils/summary-image.util.ts` draws a PNG summary on a `canvas`.
 
 ## Categories and emojis
 

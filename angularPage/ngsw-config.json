@@ -23,8 +23,7 @@
       "updateMode": "prefetch",
       "resources": {
         "files": [
-          "/assets/200ok-logo.svg",
-          "/assets/icons/icon-*.png",
+          "/assets/icons/**",
           "/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)",
           "!/og-image.png"
         ]

@@ -1,73 +1,203 @@
-<div class="page">
-  <header class="top">
-    <span class="wordmark">dividimos<span>?</span></span>
-    <div class="lang" role="group" [attr.aria-label]="t().languageAria">
-      <button type="button" [attr.aria-pressed]="currentLanguage === 'es'" (click)="setLanguage('es')">ES</button>
-      <button type="button" [attr.aria-pressed]="currentLanguage === 'en'" (click)="setLanguage('en')">EN</button>
+<div class="landing-container">
+  <!-- Top Language Switcher -->
+  <div class="language-switch">
+    <button type="button" class="lang-btn" [class.active]="currentLanguage === 'es'" [attr.aria-pressed]="currentLanguage === 'es'" (click)="setLanguage('es')">ES</button>
+    <button type="button" class="lang-btn" [class.active]="currentLanguage === 'en'" [attr.aria-pressed]="currentLanguage === 'en'" (click)="setLanguage('en')">EN</button>
+  </div>
+
+  <!-- Hero Section -->
+  <header class="hero-section">
+    <div class="logo-area">
+      <img src="assets/icons/icon-180x180.png" alt="dividimos? logo" class="hero-logo">
+      <span class="hero-brand">dividimos?</span>
+    </div>
+
+    <div>
+      @if (currentLanguage === 'es') {
+        <h1 class="hero-title">Nunca más hagas cuentas después de un <span class="accent-text">asado, una cena o una salida</span></h1>
+        <p class="hero-subtitle">Cargá los gastos y mirá quién le paga a quién.</p>
+        <div class="hero-ctas">
+          <a routerLink="/app" class="btn-cta-primary"><i class="fas fa-arrow-right" aria-hidden="true"></i>Empezar</a>
+        </div>
+      } @else {
+        <h1 class="hero-title">Stop doing the math after a <span class="accent-text">BBQ, dinner, or night out</span></h1>
+        <p class="hero-subtitle">Add the expenses and see who pays whom.</p>
+        <div class="hero-ctas">
+          <a routerLink="/app" class="btn-cta-primary"><i class="fas fa-arrow-right" aria-hidden="true"></i>Get started</a>
+        </div>
+      }
     </div>
   </header>
 
-  <main>
-    <section class="hero">
-      <div class="pitch">
-        <h1>{{ copy().title }}</h1>
-        <p class="lead">{{ copy().subtitle }}</p>
-        <a routerLink="/app" class="btn btn-primary start">{{ copy().start }}</a>
-        <p class="free">{{ copy().free }}</p>
-      </div>
+  <!-- Por qué dividimos? -->
+  <section class="section what-is-section">
+    <div class="what-is-card reveal">
+      <h2 class="section-title">{{ currentLanguage === 'es' ? 'Simple, privado y gratis' : 'Simple, private and free' }}</h2>
 
-      <!-- La demostración es el producto: mismos componentes y mismo cálculo que la app. -->
-      <div class="demo" role="group" aria-labelledby="demoTitle">
-        <div class="demo-input">
-          <h2 id="demoTitle">{{ copy().demoTitle }}</h2>
-          <ul>
-            @for (item of expenses(); track $index; let i = $index) {
-              <li>
-                <span class="demo-emoji" aria-hidden="true">{{ item.emoji }}</span>
-                <span class="demo-name">{{ item.name }}<small>{{ money(item.amount) }}</small></span>
-                <button type="button" class="payer" [style.--person]="colorAt(item.payer)" (click)="changePayer(i)"
-                  [attr.aria-label]="copy().demoPaid + ' ' + people[item.payer] + '. ' + copy().demoChange + ' ' + item.name">
-                  <span class="payer-initial" aria-hidden="true">{{ initial(people[item.payer]) }}</span>{{ people[item.payer] }}
-                </button>
-              </li>
-            }
-          </ul>
-          <p class="demo-hint">{{ copy().demoHint }}</p>
+      @if (currentLanguage === 'es') {
+        <ul class="what-is-list">
+          <li><i class="fas fa-user-slash accent-icon" aria-hidden="true"></i>Sin registro ni cuenta.</li>
+          <li><i class="fas fa-bolt accent-icon" aria-hidden="true"></i>Funciona en tu navegador, hasta sin conexión.</li>
+          <li><i class="fas fa-lock accent-icon" aria-hidden="true"></i>Tus gastos se quedan en tu dispositivo.</li>
+          <li><i class="fas fa-microphone accent-icon" aria-hidden="true"></i>Dictá un gasto en voz alta: «Ana pagó 12500 de cena».</li>
+        </ul>
+      } @else {
+        <ul class="what-is-list">
+          <li><i class="fas fa-user-slash accent-icon" aria-hidden="true"></i>No sign-up, no account.</li>
+          <li><i class="fas fa-bolt accent-icon" aria-hidden="true"></i>Runs in your browser, even offline.</li>
+          <li><i class="fas fa-lock accent-icon" aria-hidden="true"></i>Your expenses stay on your device.</li>
+          <li><i class="fas fa-microphone accent-icon" aria-hidden="true"></i>Dictate an expense out loud: "Ana paid 120 for dinner".</li>
+        </ul>
+      }
+    </div>
+  </section>
+
+  <!-- Product Preview Mockup -->
+  <section class="section preview-section">
+    <div class="preview-mockup-wrap reveal">
+      <div class="preview-mockup">
+        <div class="preview-mockup-bar">
+          <span class="preview-dot"></span>
+          <span class="preview-dot"></span>
+          <span class="preview-dot"></span>
+          <span class="preview-mockup-url">dividimos.vercel.app/app</span>
         </div>
-        <div class="demo-result" aria-live="polite">
-          <app-split-bar [balances]="settlement().personBalances" [people]="people" [label]="t().whoPutMoney" />
-          <app-transfer-list [results]="settlement().results" [people]="people" [format]="money" [pays]="t().pays" />
+        <div class="preview-mockup-body">
+          <div class="preview-chips">
+            <span class="preview-chip">Ana</span>
+            <span class="preview-chip">Bruno</span>
+            <span class="preview-chip">Luca</span>
+            <span class="preview-chip preview-chip-add"><i class="fas fa-plus" aria-hidden="true"></i></span>
+          </div>
+
+          <div class="preview-form">
+            <span class="preview-input">Cena</span>
+            <span class="preview-mic"><i class="fas fa-microphone" aria-hidden="true"></i></span>
+          </div>
+          <div class="preview-form">
+            <span class="preview-input preview-input-sm">$ 326,00</span>
+            <span class="preview-input preview-input-sm">{{ currentLanguage === 'es' ? 'Pagó Ana' : 'Paid by Ana' }}</span>
+          </div>
+
+          <div class="preview-kpis">
+            <div class="preview-kpi">
+              <span class="preview-kpi-label">{{ currentLanguage === 'es' ? 'Total gastado' : 'Total spent' }}</span>
+              <strong class="preview-kpi-value">$ 326,00</strong>
+            </div>
+            <div class="preview-kpi">
+              <span class="preview-kpi-label">{{ currentLanguage === 'es' ? 'Promedio por persona' : 'Average per person' }}</span>
+              <strong class="preview-kpi-value">$ 108,67</strong>
+            </div>
+          </div>
+
+          <div class="preview-settlement">
+            <span class="preview-avatar preview-avatar-debtor">B</span>
+            <span class="preview-settlement-name">Bruno</span>
+            <strong class="preview-settlement-amount">$ 108,67 <i class="fas fa-arrow-right" aria-hidden="true"></i></strong>
+            <span class="preview-settlement-name">Ana</span>
+            <span class="preview-avatar preview-avatar-creditor">A</span>
+          </div>
+
+          <div class="preview-share-actions">
+            <span class="preview-share-btn preview-share-whatsapp"><i class="fab fa-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></span>
+            <span class="preview-share-btn">
+              <i class="fas fa-link" aria-hidden="true"></i>
+              @if (currentLanguage === 'es') { <span>Copiar enlace</span> } @else { <span>Copy link</span> }
+            </span>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="message">
-      <div>
-        <h2>{{ copy().messageTitle }}</h2>
-        <p>{{ copy().messageBody }}</p>
+  <!-- Cómo funciona -->
+  <section class="section workflow-section">
+    <h2 class="section-title">{{ currentLanguage === 'es' ? 'Cómo funciona' : 'How it works' }}</h2>
+
+    <div class="workflow-steps workflow-steps-4">
+      @if (currentLanguage === 'es') {
+        <div class="step-item reveal">
+          <span class="step-num">1</span>
+          <h4>Sumá a la gente</h4>
+          <p>Un nombre por persona.</p>
+        </div>
+        <div class="step-item reveal">
+          <span class="step-num">2</span>
+          <h4>Cargá los gastos</h4>
+          <p>Quién pagó y entre quiénes se reparte.</p>
+        </div>
+        <div class="step-item reveal">
+          <span class="step-num">3</span>
+          <h4>Mirá quién paga a quién</h4>
+          <p>Las transferencias, calculadas solas.</p>
+        </div>
+        <div class="step-item reveal">
+          <span class="step-num">4</span>
+          <h4>Compartí</h4>
+          <p>Por WhatsApp, enlace o imagen.</p>
+        </div>
+      } @else {
+        <div class="step-item reveal">
+          <span class="step-num">1</span>
+          <h4>Add people</h4>
+          <p>One name each.</p>
+        </div>
+        <div class="step-item reveal">
+          <span class="step-num">2</span>
+          <h4>Add expenses</h4>
+          <p>Who paid and who shares it.</p>
+        </div>
+        <div class="step-item reveal">
+          <span class="step-num">3</span>
+          <h4>See who pays whom</h4>
+          <p>The transfers, worked out for you.</p>
+        </div>
+        <div class="step-item reveal">
+          <span class="step-num">4</span>
+          <h4>Share it</h4>
+          <p>WhatsApp, link or image.</p>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Privacidad -->
+  <section class="section no-account-section">
+    <div class="no-account-card reveal">
+      <div class="no-account-inner">
+        <i class="fas fa-shield-halved no-account-icon" aria-hidden="true"></i>
+        <div>
+          @if (currentLanguage === 'es') {
+            <h3 class="no-account-title">Tus datos son tuyos</h3>
+            <p class="no-account-body">Tus gastos quedan en tu navegador y no pasan por ningún servidor. Solo contamos visitas, de forma anónima. Cerrás la página y seguís cuando quieras.</p>
+          } @else {
+            <h3 class="no-account-title">Your data stays with you</h3>
+            <p class="no-account-body">Your expenses stay in your browser and never go through a server. We only count visits, anonymously. Close the page and pick up whenever.</p>
+          }
+        </div>
       </div>
-      <p class="bubble">{{ message() }}</p>
-    </section>
+    </div>
+  </section>
 
-    <section class="facts">
-      <h2>{{ copy().factsTitle }}</h2>
-      <dl>
-        @for (fact of copy().facts; track fact.title) {
-          <div><dt>{{ fact.title }}</dt><dd>{{ fact.body }}</dd></div>
-        }
-      </dl>
-    </section>
+  <!-- CTA final -->
+  <section class="final-cta-section reveal">
+    <div>
+      @if (currentLanguage === 'es') {
+        <h2>¿Quién le debe a quién?</h2>
+        <a routerLink="/app" class="btn-cta-primary cta-spaced"><i class="fas fa-arrow-right" aria-hidden="true"></i>Empezar</a>
+      } @else {
+        <h2>Who owes who?</h2>
+        <a routerLink="/app" class="btn-cta-primary cta-spaced"><i class="fas fa-arrow-right" aria-hidden="true"></i>Get started</a>
+      }
+    </div>
+  </section>
 
-    <section class="closing">
-      <h2>{{ copy().closing }}</h2>
-      <a routerLink="/app" class="btn btn-primary start">{{ copy().start }}</a>
-    </section>
-  </main>
-
-  <footer class="foot">
-    <p>© {{ currentYear }} dividimos? · {{ copy().made }}</p>
+  <!-- Footer -->
+  <footer class="landing-footer">
+    <p>&copy; {{ currentYear }} dividimos? · {{ currentLanguage === 'es' ? 'Hecho con 💜' : 'Made with 💜' }}</p>
     <a class="made-by" href="https://www.instagram.com/200ok.dev/" target="_blank" rel="noopener" aria-label="200ok.dev en Instagram">
-      <span>made by</span><img src="assets/200ok-logo.svg" alt="200ok.dev" loading="lazy" width="103" height="24">
+      <span>made by</span>
+      <img src="assets/200ok-logo.svg" alt="200ok.dev" loading="lazy" height="26" />
     </a>
   </footer>
 </div>

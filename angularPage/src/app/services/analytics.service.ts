@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import type { CaptureResult, PostHog } from 'posthog-js';
+import posthog from 'posthog-js';
+import type { CaptureResult } from 'posthog-js';
 import { environment } from '../../environments/environment';
 
 export type AnalyticsEvent =
@@ -60,34 +61,33 @@ export function scrubEvent(event: CaptureResult | null): CaptureResult | null {
   providedIn: 'root'
 })
 export class AnalyticsService {
-  /** PostHog se descarga aparte, sin demorar el arranque; los eventos esperan a que esté listo. */
-  private client: Promise<PostHog | null> | null = null;
+  private initialized = false;
 
   init(): void {
-    if (this.client || !environment.posthogApiKey) {
+    if (this.initialized || !environment.posthogApiKey) {
       return;
     }
 
-    this.client = import('posthog-js')
-      .then(({ default: posthog }) => {
-        posthog.init(environment.posthogApiKey, {
-          api_host: environment.posthogHost,
-          person_profiles: 'identified_only',
-          persistence: 'localStorage',
-          capture_pageview: false,
-          capture_pageleave: false,
-          autocapture: false,
-          disable_session_recording: true,
-          disable_surveys: true,
-          before_send: scrubEvent
-        });
-        return posthog;
-      })
-      // Sin conexión o con un bloqueador: la app funciona igual, solo no se cuenta el uso.
-      .catch(() => null);
+    posthog.init(environment.posthogApiKey, {
+      api_host: environment.posthogHost,
+      person_profiles: 'identified_only',
+      persistence: 'localStorage',
+      capture_pageview: false,
+      capture_pageleave: false,
+      autocapture: false,
+      disable_session_recording: true,
+      disable_surveys: true,
+      before_send: scrubEvent
+    });
+
+    this.initialized = true;
   }
 
   track(event: AnalyticsEvent): void {
-    void this.client?.then((posthog) => posthog?.capture(event));
+    if (!this.initialized) {
+      return;
+    }
+
+    posthog.capture(event);
   }
 }

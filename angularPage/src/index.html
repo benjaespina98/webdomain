@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <title>Dividimos? | Dividí gastos grupales sin registro</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192x192.png">
@@ -15,7 +15,7 @@
 
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="dividimos?" />
 
   <meta name="description" content="PWA para dividir gastos entre amigos o en un viaje, sin registro ni backend. Los datos quedan en tu navegador y se comparten por link o WhatsApp." />
@@ -89,8 +89,7 @@
   }
   </script>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#080d1c">
+  <meta name="theme-color" content="#020617">
 </head>
 
 <body>
@@ -98,9 +97,9 @@
     <!-- Angular lo reemplaza al arrancar. Si el JavaScript no llega a cargar (red lenta, navegador integrado
          de una app, caché vieja), en vez de una pantalla vacía queda este aviso con una salida. -->
     <div class="boot-fallback" role="status">
-      <p class="wordmark">dividimos<span>?</span></p>
-      <p>Cargando…</p>
-      <a href="/app">Si no carga, tocá acá</a>
+      <p class="boot-fallback-brand">dividimos?</p>
+      <p class="boot-fallback-text">Cargando…</p>
+      <a class="boot-fallback-link" href="/app">Si no carga, tocá acá</a>
     </div>
   </app-root>
   <noscript>

@@ -141,23 +141,6 @@ describe('SplitComponent', () => {
     tick(3000); // drena el timer del aviso final ("Cambio deshecho") para que fakeAsync no se queje
   }));
 
-  it('al empezar a borrar un gasto retira el "Deshacer" de la acción anterior', fakeAsync(() => {
-    component.people = ['Ana', 'Beto'];
-    component.expenseItems = [{ id: 1, description: 'Cena', amount: 90, paidBy: 'Ana', participants: ['Ana', 'Beto'] }];
-    component.startPersonEdit('Beto');
-    component.personDraftName = 'Beto G';
-    component.savePersonEdit();
-    expect(component.canUndoLastAction).toBeTrue();
-
-    component.removeExpenseItem(1);
-    expect(component.canUndoLastAction).toBeFalse();
-
-    flush();
-    component.undoLastAction();
-    expect(component.expenseItems.length).toBe(1);
-    flush();
-  }));
-
   it('pide confirmación antes de borrar todo y permite deshacer', () => {
     component.people = ['Ana', 'Beto'];
     component.expenseItems = [

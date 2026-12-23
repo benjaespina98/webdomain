@@ -54,7 +54,7 @@ Open http://localhost:4200. There is no `.env` file; settings live in `angularPa
 
 ## Tests
 
-`npm test` runs the unit tests (18 spec files). They cover the settlement algorithm, share links, persistence and migrations, the WhatsApp message and component behavior. `npm run lint` runs ESLint.
+`npm test` runs the unit tests (13 spec files). They cover the settlement algorithm, share links, persistence and migrations, the WhatsApp message and component behavior. `npm run lint` runs ESLint.
 
 ## Project structure
 

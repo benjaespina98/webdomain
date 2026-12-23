@@ -54,7 +54,7 @@ Abrí http://localhost:4200. No hay archivo `.env`; la configuración está en `
 
 ## Tests
 
-`npm test` corre los tests unitarios (18 archivos de spec). Cubren el algoritmo de liquidación, los enlaces compartidos, la persistencia y sus migraciones, el mensaje de WhatsApp y el comportamiento de los componentes. `npm run lint` corre ESLint.
+`npm test` corre los tests unitarios (13 archivos de spec). Cubren el algoritmo de liquidación, los enlaces compartidos, la persistencia y sus migraciones, el mensaje de WhatsApp y el comportamiento de los componentes. `npm run lint` corre ESLint.
 
 ## Estructura del proyecto
 
