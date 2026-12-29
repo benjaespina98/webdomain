@@ -370,6 +370,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    this.dismissNotice(); // el "Deshacer" que hubiera a la vista es de otra acción
     this.removingPeople.add(person);
     setTimeout(() => {
       this.removingPeople.delete(person);
@@ -671,6 +672,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    this.dismissNotice(); // el "Deshacer" que hubiera a la vista es de otra acción
     this.removingExpenseIds.add(expenseId);
     setTimeout(() => {
       this.removingExpenseIds.delete(expenseId);

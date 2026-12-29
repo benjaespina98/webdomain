@@ -141,6 +141,33 @@ describe('SplitComponent', () => {
     tick(3000); // drena el timer del aviso final ("Cambio deshecho") para que fakeAsync no se queje
   }));
 
+  it('al empezar a borrar retira el "Deshacer" de la acción anterior', fakeAsync(() => {
+    const renameBeto = (name: string): void => {
+      component.startPersonEdit(component.people[1]);
+      component.personDraftName = name;
+      component.savePersonEdit();
+      expect(component.canUndoLastAction).toBeTrue();
+    };
+    component.people = ['Ana', 'Beto'];
+    component.expenseItems = [{ id: 1, description: 'Cena', amount: 90, paidBy: 'Ana', participants: ['Ana', 'Beto'] }];
+
+    renameBeto('Beto G');
+    component.removeExpenseItem(1);
+    expect(component.canUndoLastAction).toBeFalse();
+    tick(500);
+
+    // Una vez borrado, "Deshacer" revierte el borrado y nada más.
+    expect(component.canUndoLastAction).toBeTrue();
+    component.undoLastAction();
+    expect(component.expenseItems.length).toBe(1);
+    expect(component.people).toEqual(['Ana', 'Beto G']);
+
+    renameBeto('Beto H');
+    component.removePerson('Beto H');
+    expect(component.canUndoLastAction).toBeFalse();
+    flush();
+  }));
+
   it('pide confirmación antes de borrar todo y permite deshacer', () => {
     component.people = ['Ana', 'Beto'];
     component.expenseItems = [
