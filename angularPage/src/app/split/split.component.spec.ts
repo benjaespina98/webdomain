@@ -315,6 +315,74 @@ describe('SplitComponent', () => {
     expect(component.people).toEqual(['Original']);
   });
 
+  describe('primer uso', () => {
+    const page = (): HTMLElement => fixture.nativeElement;
+    const refresh = (): void => {
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+    };
+
+    it('orienta mientras falta gente y se calla cuando ya se puede dividir', () => {
+      expect(page().querySelector('.people-hint')?.textContent).toContain('Agregá a quienes comparten gastos');
+      component.people = ['Ana'];
+      refresh();
+      expect(page().querySelector('.people-hint')?.textContent).toContain('otra persona');
+      component.people = ['Ana', 'Beto'];
+      refresh();
+      expect(page().querySelector('.people-hint')).toBeNull();
+    });
+
+    it('carga el ejemplo con su cuenta resuelta, lo borra y permite deshacer', () => {
+      page().querySelector<HTMLElement>('.example-load')!.click();
+      refresh();
+      expect(component.results).toEqual([
+        { debtor: 'Caro', creditor: 'Ana', amount: 14000 },
+        { debtor: 'Beto', creditor: 'Ana', amount: 2000 }
+      ]);
+      expect(page().querySelector('.example-load')).toBeNull();
+
+      page().querySelector<HTMLElement>('.example-clear')!.click();
+      refresh();
+      expect(component.hasData).toBeFalse();
+      expect(component.pendingConfirm).toBeNull();
+      expect(page().querySelector('.example-load')).not.toBeNull();
+
+      component.undoLastAction();
+      expect(component.isExampleLoaded).toBeTrue();
+    });
+
+    it('deja de ser un ejemplo apenas se cambia algo', () => {
+      component.loadExample();
+      component.aliases = { Ana: 'ana.mp' };
+      expect(component.isExampleLoaded).toBeFalse();
+      component.aliases = {};
+      expect(component.isExampleLoaded).toBeTrue();
+      component.people = [...component.people, 'Dani'];
+      expect(component.isExampleLoaded).toBeFalse();
+    });
+
+    it('sigue reconociendo el ejemplo al cambiar de idioma', () => {
+      component.loadExample();
+      component.setLanguage('en');
+      expect(component.isExampleLoaded).toBeTrue();
+    });
+
+    it('nunca pisa datos cargados', () => {
+      component.people = ['Vale'];
+      component.loadExample();
+      expect(component.people).toEqual(['Vale']);
+    });
+  });
+
+  it('muestra los montos sin centavos cuando son enteros', () => {
+    expect(component.formatCurrency(15000)).toBe('$ 15.000');
+    expect(component.formatCurrency(-3000)).toBe('-$ 3.000');
+    expect(component.formatCurrency(33.3)).toBe('$ 33,30');
+    expect(component.formatCurrency(0)).toBe('$ 0');
+    component.setLanguage('en');
+    expect(component.formatCurrency(1200)).toBe('US$ 1,200');
+  });
+
   describe('moneda según el idioma', () => {
     beforeEach(() => {
       languageService.set('es');

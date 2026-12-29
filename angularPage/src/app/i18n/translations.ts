@@ -2,6 +2,11 @@ import { LanguageCode } from '../services/language.service';
 
 export interface TranslationMap {
   peopleTitle: string;
+  peopleHintEmpty: string;
+  peopleHintOne: string;
+  exampleLoad: string;
+  exampleBanner: string;
+  exampleClear: string;
   personPlaceholder: string;
   addPerson: string;
   addButton: string;
@@ -121,6 +126,11 @@ export interface TranslationMap {
 export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
   es: {
     peopleTitle: 'Personas',
+    peopleHintEmpty: 'Agregá a quienes comparten gastos. Después cargá quién pagó qué y te decimos quién le paga a quién.',
+    peopleHintOne: 'Agregá al menos a otra persona para poder dividir.',
+    exampleLoad: 'Ver un ejemplo',
+    exampleBanner: 'Esto es un ejemplo. Bajá para ver quién le paga a quién.',
+    exampleClear: 'Borrar ejemplo',
     personPlaceholder: 'Nombre. Ej: Ana',
     addPerson: 'Agregar persona',
     addButton: 'Agregar',
@@ -237,6 +247,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
   },
   en: {
     peopleTitle: 'People',
+    peopleHintEmpty: 'Add the people sharing expenses. Then enter who paid what and we’ll tell you who pays whom.',
+    peopleHintOne: 'Add at least one more person so you can split.',
+    exampleLoad: 'See an example',
+    exampleBanner: 'This is an example. Scroll down to see who pays whom.',
+    exampleClear: 'Clear example',
     personPlaceholder: 'Name. E.g. Ana',
     addPerson: 'Add person',
     addButton: 'Add',
