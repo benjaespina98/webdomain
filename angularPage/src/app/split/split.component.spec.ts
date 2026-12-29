@@ -383,6 +383,40 @@ describe('SplitComponent', () => {
     expect(component.formatCurrency(1200)).toBe('US$ 1,200');
   });
 
+  describe('idioma al volver a abrir la app', () => {
+    /** Arranca la app de nuevo, como una recarga: servicios nuevos y el mismo localStorage. */
+    const reopen = (): SplitComponent => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [FormsModule, RouterTestingModule, SplitComponent] });
+      const reopened = TestBed.createComponent(SplitComponent);
+      reopened.detectChanges();
+      TestBed.tick();
+      return reopened.componentInstance;
+    };
+
+    it('quien entra con el navegador en inglés sigue en inglés al recargar', () => {
+      localStorage.clear();
+      spyOnProperty(navigator, 'languages').and.returnValue(['en-US']);
+
+      const first = reopen();
+      expect(first.currentLanguage).toBe('en');
+      first.people = ['Ana'];
+      TestBed.tick();
+
+      const second = reopen();
+      expect(second.people).toEqual(['Ana']);
+      expect(second.currentLanguage).toBe('en');
+    });
+
+    it('respeta el idioma elegido en la landing aunque la sesión se haya guardado en otro', () => {
+      component.people = ['Ana'];
+      TestBed.tick();
+      languageService.set('en'); // es lo que hace la landing
+
+      expect(reopen().currentLanguage).toBe('en');
+    });
+  });
+
   describe('moneda según el idioma', () => {
     beforeEach(() => {
       languageService.set('es');

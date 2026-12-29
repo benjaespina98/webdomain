@@ -284,9 +284,9 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     const saved = this.persistenceService.loadState();
     this.stateService.initialize(saved);
 
-    if (saved && (saved.currentLanguage === 'es' || saved.currentLanguage === 'en')) {
-      this.languageService.set(saved.currentLanguage);
-    }
+    // El idioma lo decide LanguageService (el elegido a mano o, si no, el del navegador). El que quedó
+    // guardado con la sesión puede ser viejo: no tiene que pisarlo.
+    this.stateService.currentLanguage.set(this.languageService.current);
 
     // Una sesión nueva (o una vacía) arranca con la moneda del idioma: dólares si la app está en inglés.
     if (!saved || (saved.people.length === 0 && saved.expenseItems.length === 0)) {
