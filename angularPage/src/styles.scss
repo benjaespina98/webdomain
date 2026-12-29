@@ -4,6 +4,7 @@
 :root {
 	/* Slate violeta de la app, con escalones de luminancia bien separados
 	   para que fondo, tarjeta y control se distingan de un vistazo. */
+	/* Mismo valor que theme-color (index.html) y theme_color/background_color (manifest). */
 	--bg: #080d1c;
 	--bg-inset: #0d1426;
 
@@ -54,18 +55,32 @@
 	box-sizing: border-box;
 }
 
+/* Único color de fondo de la página: es lo que asoma al rebotar el scroll y en las áreas seguras.
+   body no lleva fondo propio: se cortaría en su borde, en línea recta, contra el color de html. */
 html {
 	background-color: var(--bg);
+}
+
+/* Brillo ambiental. La máscara lo lleva a transparente antes de los bordes superior e inferior,
+   así se funde con html aunque iOS desplace la capa al rebotar (y sin background-attachment: fixed,
+   que iOS no respeta). */
+body::before {
+	content: '';
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background-image:
+		radial-gradient(ellipse at 80% 0%, rgba(139, 92, 246, 0.14) 0%, transparent 52%),
+		radial-gradient(ellipse at 10% 80%, rgba(99, 102, 241, 0.1) 0%, transparent 48%);
+	--fade: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.5) 11%, #000 24%, #000 72%, rgba(0, 0, 0, 0.5) 88%, transparent 100%);
+	-webkit-mask-image: var(--fade);
+	mask-image: var(--fade);
 }
 
 body {
 	font-family: 'Inter', system-ui, -apple-system, sans-serif;
 	color: var(--text);
-	background-color: var(--bg);
-	background-image:
-		radial-gradient(ellipse at 80% 0%, rgba(139, 92, 246, 0.14) 0%, transparent 52%),
-		radial-gradient(ellipse at 10% 80%, rgba(99, 102, 241, 0.1) 0%, transparent 48%);
-	background-attachment: fixed;
 	min-height: 100vh;
 	overflow-y: scroll;
 	margin: 0;
