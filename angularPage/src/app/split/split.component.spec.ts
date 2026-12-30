@@ -141,6 +141,33 @@ describe('SplitComponent', () => {
     tick(3000); // drena el timer del aviso final ("Cambio deshecho") para que fakeAsync no se queje
   }));
 
+  it('al empezar a borrar retira el "Deshacer" de la acción anterior', fakeAsync(() => {
+    const renameBeto = (name: string): void => {
+      component.startPersonEdit(component.people[1]);
+      component.personDraftName = name;
+      component.savePersonEdit();
+      expect(component.canUndoLastAction).toBeTrue();
+    };
+    component.people = ['Ana', 'Beto'];
+    component.expenseItems = [{ id: 1, description: 'Cena', amount: 90, paidBy: 'Ana', participants: ['Ana', 'Beto'] }];
+
+    renameBeto('Beto G');
+    component.removeExpenseItem(1);
+    expect(component.canUndoLastAction).toBeFalse();
+    tick(500);
+
+    // Una vez borrado, "Deshacer" revierte el borrado y nada más.
+    expect(component.canUndoLastAction).toBeTrue();
+    component.undoLastAction();
+    expect(component.expenseItems.length).toBe(1);
+    expect(component.people).toEqual(['Ana', 'Beto G']);
+
+    renameBeto('Beto H');
+    component.removePerson('Beto H');
+    expect(component.canUndoLastAction).toBeFalse();
+    flush();
+  }));
+
   it('pide confirmación antes de borrar todo y permite deshacer', () => {
     component.people = ['Ana', 'Beto'];
     component.expenseItems = [
@@ -286,6 +313,108 @@ describe('SplitComponent', () => {
     expect(component.people).toEqual(['Copia']);
     component.acceptConfirm();
     expect(component.people).toEqual(['Original']);
+  });
+
+  describe('primer uso', () => {
+    const page = (): HTMLElement => fixture.nativeElement;
+    const refresh = (): void => {
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+    };
+
+    it('orienta mientras falta gente y se calla cuando ya se puede dividir', () => {
+      expect(page().querySelector('.people-hint')?.textContent).toContain('Agregá a quienes comparten gastos');
+      component.people = ['Ana'];
+      refresh();
+      expect(page().querySelector('.people-hint')?.textContent).toContain('otra persona');
+      component.people = ['Ana', 'Beto'];
+      refresh();
+      expect(page().querySelector('.people-hint')).toBeNull();
+    });
+
+    it('carga el ejemplo con su cuenta resuelta, lo borra y permite deshacer', () => {
+      page().querySelector<HTMLElement>('.example-load')!.click();
+      refresh();
+      expect(component.results).toEqual([
+        { debtor: 'Caro', creditor: 'Ana', amount: 14000 },
+        { debtor: 'Beto', creditor: 'Ana', amount: 2000 }
+      ]);
+      expect(page().querySelector('.example-load')).toBeNull();
+
+      page().querySelector<HTMLElement>('.example-clear')!.click();
+      refresh();
+      expect(component.hasData).toBeFalse();
+      expect(component.pendingConfirm).toBeNull();
+      expect(page().querySelector('.example-load')).not.toBeNull();
+
+      component.undoLastAction();
+      expect(component.isExampleLoaded).toBeTrue();
+    });
+
+    it('deja de ser un ejemplo apenas se cambia algo', () => {
+      component.loadExample();
+      component.aliases = { Ana: 'ana.mp' };
+      expect(component.isExampleLoaded).toBeFalse();
+      component.aliases = {};
+      expect(component.isExampleLoaded).toBeTrue();
+      component.people = [...component.people, 'Dani'];
+      expect(component.isExampleLoaded).toBeFalse();
+    });
+
+    it('sigue reconociendo el ejemplo al cambiar de idioma', () => {
+      component.loadExample();
+      component.setLanguage('en');
+      expect(component.isExampleLoaded).toBeTrue();
+    });
+
+    it('nunca pisa datos cargados', () => {
+      component.people = ['Vale'];
+      component.loadExample();
+      expect(component.people).toEqual(['Vale']);
+    });
+  });
+
+  it('muestra los montos sin centavos cuando son enteros', () => {
+    expect(component.formatCurrency(15000)).toBe('$ 15.000');
+    expect(component.formatCurrency(-3000)).toBe('-$ 3.000');
+    expect(component.formatCurrency(33.3)).toBe('$ 33,30');
+    expect(component.formatCurrency(0)).toBe('$ 0');
+    component.setLanguage('en');
+    expect(component.formatCurrency(1200)).toBe('US$ 1,200');
+  });
+
+  describe('idioma al volver a abrir la app', () => {
+    /** Arranca la app de nuevo, como una recarga: servicios nuevos y el mismo localStorage. */
+    const reopen = (): SplitComponent => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [FormsModule, RouterTestingModule, SplitComponent] });
+      const reopened = TestBed.createComponent(SplitComponent);
+      reopened.detectChanges();
+      TestBed.tick();
+      return reopened.componentInstance;
+    };
+
+    it('quien entra con el navegador en inglés sigue en inglés al recargar', () => {
+      localStorage.clear();
+      spyOnProperty(navigator, 'languages').and.returnValue(['en-US']);
+
+      const first = reopen();
+      expect(first.currentLanguage).toBe('en');
+      first.people = ['Ana'];
+      TestBed.tick();
+
+      const second = reopen();
+      expect(second.people).toEqual(['Ana']);
+      expect(second.currentLanguage).toBe('en');
+    });
+
+    it('respeta el idioma elegido en la landing aunque la sesión se haya guardado en otro', () => {
+      component.people = ['Ana'];
+      TestBed.tick();
+      languageService.set('en'); // es lo que hace la landing
+
+      expect(reopen().currentLanguage).toBe('en');
+    });
   });
 
   describe('moneda según el idioma', () => {

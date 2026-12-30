@@ -48,6 +48,15 @@
     </div>
   }
 
+  @if (isExampleLoaded) {
+    <div #exampleBanner class="banner banner-shared" role="status" tabindex="-1">
+      <span class="example-text">{{ t('exampleBanner') }}</span>
+      <span class="banner-actions">
+        <button type="button" class="banner-btn accent example-clear" (click)="clearExample()">{{ t('exampleClear') }}</button>
+      </span>
+    </div>
+  }
+
   @if (showStaleSessionBanner) {
     <div class="banner banner-stale" role="alert">
       <span><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>{{ getStaleSessionText() }}</span>
@@ -66,6 +75,10 @@
         <span class="count-badge">{{ people.length }}</span>
       }
     </div>
+
+    @if (peopleHint) {
+      <p class="people-hint">{{ peopleHint }}</p>
+    }
 
     @if (people.length > 0) {
       <div class="people-row">
@@ -107,6 +120,10 @@
           [placeholder]="t('aliasLabel')" [attr.aria-label]="t('aliasLabel')"
           maxlength="40" autocomplete="off" autocapitalize="off">
       </form>
+    }
+
+    @if (!hasData && !isSharedView) {
+      <button type="button" class="link-btn example-load" (click)="loadExample()">{{ t('exampleLoad') }}</button>
     }
 
     @if (editingPerson !== null && !isSharedView) {
@@ -421,7 +438,7 @@
   <footer class="app-footer">
     <a routerLink="/about" class="about-link about-main">{{ t('aboutLink') }}</a>
     <!-- Solo aparece después de usar la app (hay datos) y no en una sesión compartida que se está mirando. -->
-    @if (coffeeUrl && hasData && !isSharedView) {
+    @if (coffeeUrl && hasData && !isSharedView && !isExampleLoaded) {
       <span class="footer-dot" aria-hidden="true">·</span>
       <a class="about-link coffee-link" [href]="coffeeUrl" target="_blank" rel="noopener noreferrer"
         (click)="trackCoffeeClick()">☕ {{ t('coffeeLink') }}</a>

@@ -14,6 +14,7 @@ import { TRANSLATIONS, TranslationMap } from '../i18n/translations';
 import { buildShareMessage } from '../utils/share-message.util';
 import { SummaryView } from '../utils/summary-view';
 import { renderSummaryCanvas } from '../utils/summary-image.util';
+import { buildExampleSession, isExampleSession } from '../utils/example-session.util';
 import { openExternalLink } from '../utils/open-external.util';
 import { environment } from '../../environments/environment';
 import { FormsModule } from '@angular/forms';
@@ -80,6 +81,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild('newPersonInput') private newPersonInput?: ElementRef<HTMLInputElement>;
   @ViewChild('expenseDescriptionInput') private expenseDescriptionInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('exampleBanner') private exampleBanner?: ElementRef<HTMLElement>;
   @ViewChild('personNameInput') private personNameInput?: ElementRef<HTMLInputElement>;
 
   readonly currencyOptions = CURRENCY_OPTIONS;
@@ -134,7 +136,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     // recalcula solo cuando cambian personas o gastos. Este effect solo se ocupa
     // de disparar el evento de analítica la primera vez que hay resultados.
     effect(() => {
-      if (!this.hasTrackedResults && this.stateService.settlement().results.length > 0) {
+      // El ejemplo no cuenta como uso real.
+      if (!this.hasTrackedResults && this.stateService.settlement().results.length > 0 && !this.isExampleLoaded) {
         this.hasTrackedResults = true;
         this.analyticsService.track('results_generated');
       }
@@ -211,6 +214,20 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.people.length > 0 || this.expenseItems.length > 0;
   }
 
+  get isExampleLoaded(): boolean {
+    return !this.isSharedView
+      && Object.keys(this.aliases).length === 0
+      && isExampleSession(this.people, this.expenseItems);
+  }
+
+  /** Qué hacer ahora, mientras falta gente para poder dividir. */
+  get peopleHint(): string {
+    if (this.isSharedView || this.people.length > 1) {
+      return '';
+    }
+    return this.t(this.people.length === 0 ? 'peopleHintEmpty' : 'peopleHintOne');
+  }
+
   ngOnInit(): void {
     this.restorePersistedState();
     this.canRestoreOwnSession = this.persistenceService.hasBackup();
@@ -267,9 +284,9 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     const saved = this.persistenceService.loadState();
     this.stateService.initialize(saved);
 
-    if (saved && (saved.currentLanguage === 'es' || saved.currentLanguage === 'en')) {
-      this.languageService.set(saved.currentLanguage);
-    }
+    // El idioma lo decide LanguageService (el elegido a mano o, si no, el del navegador). El que quedó
+    // guardado con la sesión puede ser viejo: no tiene que pisarlo.
+    this.stateService.currentLanguage.set(this.languageService.current);
 
     // Una sesión nueva (o una vacía) arranca con la moneda del idioma: dólares si la app está en inglés.
     if (!saved || (saved.people.length === 0 && saved.expenseItems.length === 0)) {
@@ -332,6 +349,32 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     this.showNotice(this.t('ownSessionRestored'), 'success');
   }
 
+  // ------------------------------------------------------------- ejemplo
+
+  loadExample(): void {
+    if (this.hasData || this.isSharedView) {
+      return;
+    }
+
+    const example = buildExampleSession(this.currentLanguage);
+    this.people = example.people;
+    this.expenseItems = example.expenseItems;
+    this.nextExpenseId = example.expenseItems.length + 1;
+    this.splitMode = 'all';
+    this.selectAllParticipants();
+
+    // Un "Deshacer" pendiente era de la sesión anterior.
+    this.lastSnapshot = null;
+    this.dismissNotice();
+    // El botón que se tocó desaparece: el foco pasa al cartel que explica qué se está viendo.
+    setTimeout(() => this.exampleBanner?.nativeElement.focus());
+  }
+
+  /** El ejemplo no es de nadie: se borra sin preguntar (y se puede deshacer). */
+  clearExample(): void {
+    this.resetSession();
+  }
+
   // ------------------------------------------------------------- personas
 
   addPerson(): void {
@@ -370,6 +413,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    this.dismissNotice(); // el "Deshacer" que hubiera a la vista es de otra acción
     this.removingPeople.add(person);
     setTimeout(() => {
       this.removingPeople.delete(person);
@@ -671,6 +715,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    this.dismissNotice(); // el "Deshacer" que hubiera a la vista es de otra acción
     this.removingExpenseIds.add(expenseId);
     setTimeout(() => {
       this.removingExpenseIds.delete(expenseId);
@@ -761,24 +806,28 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.showConfirm(this.t('confirmClearAll'), () => {
-      this.saveSnapshotForUndo();
-
-      this.people = [];
-      this.expenseItems = [];
-      this.aliases = {};
-      this.newPersonName = '';
-      this.newPersonAlias = '';
-      this.editingPerson = null;
-      this.selectedParticipants = [];
-      this.nextExpenseId = 1;
-      this.editingExpenseId = null;
-      this.isSharedView = false;
-      this.resetExpenseForm();
-
-      this.showNotice(this.t('allCleared'), 'warning', true);
+      this.resetSession();
       this.analyticsService.track('session_cleared');
-      setTimeout(() => this.refocusOrDismissKeyboard(this.newPersonInput?.nativeElement));
     });
+  }
+
+  private resetSession(): void {
+    this.saveSnapshotForUndo();
+
+    this.people = [];
+    this.expenseItems = [];
+    this.aliases = {};
+    this.newPersonName = '';
+    this.newPersonAlias = '';
+    this.editingPerson = null;
+    this.selectedParticipants = [];
+    this.nextExpenseId = 1;
+    this.editingExpenseId = null;
+    this.isSharedView = false;
+    this.resetExpenseForm();
+
+    this.showNotice(this.t('allCleared'), 'warning', true);
+    setTimeout(() => this.refocusOrDismissKeyboard(this.newPersonInput?.nativeElement));
   }
 
   // ------------------------------------------------------------------ voz

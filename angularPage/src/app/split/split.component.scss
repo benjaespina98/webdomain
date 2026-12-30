@@ -344,6 +344,30 @@
     width: 100%;
 }
 
+/* Guía de primer uso: qué hacer ahora y un ejemplo para ver cómo queda. */
+.people-hint {
+    margin: 0 0 0.7rem;
+    color: var(--text-muted);
+    font-size: var(--font-sm);
+    line-height: 1.5;
+}
+
+.link-btn.example-load {
+    display: block;
+    min-height: 2.75rem;
+    margin: 0.4rem auto -0.5rem;
+    padding: 0 0.8rem;
+    color: var(--accent-light);
+}
+
+.example-text {
+    flex: 1 1 14rem;
+}
+
+.example-clear {
+    min-height: 2.75rem;
+}
+
 /* Alias/CBU opcional al agregar: segunda fila, a todo el ancho. */
 .person-alias-input {
     grid-column: 1 / -1;
