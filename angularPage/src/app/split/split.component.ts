@@ -392,6 +392,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const alias = this.newPersonAlias.trim().slice(0, 40);
 
+    this.dismissNotice(); // deshacer la acción anterior también se llevaría lo recién agregado
     this.people = [...this.people, cleanPersonName];
     if (alias) {
       this.aliases = { ...this.aliases, [cleanPersonName]: alias };
@@ -684,6 +685,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
       this.showNotice(this.t('expenseEdited'), 'success', true);
       this.editingExpenseId = null;
     } else {
+      this.dismissNotice(); // deshacer la acción anterior también se llevaría lo recién agregado
       this.expenseItems = [...this.expenseItems, { id: this.nextExpenseId++, ...draft }];
       this.analyticsService.track('expense_added');
     }

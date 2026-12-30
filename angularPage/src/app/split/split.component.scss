@@ -1316,7 +1316,7 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.7rem 0.75rem 0.7rem 0.9rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.9rem;
     border-radius: var(--radius);
     background: var(--surface-2);
     border: 1px solid var(--border-strong);
@@ -1361,12 +1361,13 @@
 
 .toast-undo {
     flex-shrink: 0;
+    min-height: 44px;
     border: 1px solid var(--accent-border);
     background: var(--accent-soft);
     color: var(--accent-light);
     font-size: var(--font-xs);
     font-weight: 700;
-    padding: 0.28rem 0.7rem;
+    padding: 0.28rem 0.9rem;
     border-radius: var(--radius-sm);
     cursor: pointer;
     transition: background 0.15s ease;
@@ -1378,8 +1379,8 @@
 
 .toast-close {
     flex-shrink: 0;
-    width: 2rem;
-    height: 2rem;
+    width: 44px;
+    height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
