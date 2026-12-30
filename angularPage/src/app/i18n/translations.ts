@@ -193,7 +193,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     shareAllSettled: 'Todo saldado 🎉',
     shareGeneratedWith: 'Hecho con dividimos? 🤙',
     shareLinkHint: '👀 Detalle de cada gasto:',
-    sharePays: 'le paga',
+    sharePays: 'le paga a',
     peopleWord: 'personas',
     andWord: 'y',
     shareTitle: 'Cuentas claras',
