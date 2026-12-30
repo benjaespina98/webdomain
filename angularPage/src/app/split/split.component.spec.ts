@@ -168,6 +168,34 @@ describe('SplitComponent', () => {
     flush();
   }));
 
+  it('al agregar un gasto o una persona retira el "Deshacer" de la acción anterior', fakeAsync(() => {
+    const removeCena = (): void => {
+      component.expenseItems = [
+        { id: 1, description: 'Cena', amount: 90, paidBy: 'Ana', participants: ['Ana', 'Beto'] }
+      ];
+      component.removeExpenseItem(1);
+      tick(200);
+      expect(component.canUndoLastAction).toBeTrue();
+    };
+    component.people = ['Ana', 'Beto'];
+
+    removeCena();
+    component.newExpenseDescription = 'Taxi';
+    component.newExpenseAmount = 50;
+    component.newExpensePaidBy = 'Beto';
+    component.addExpenseItem();
+    expect(component.expenseItems.map((item) => item.description)).toEqual(['Taxi']);
+    expect(component.canUndoLastAction).toBeFalse();
+    expect(component.uiNotice).toBe('');
+
+    removeCena();
+    component.newPersonName = 'Juan';
+    component.addPerson();
+    expect(component.people).toEqual(['Ana', 'Beto', 'Juan']);
+    expect(component.canUndoLastAction).toBeFalse();
+    flush();
+  }));
+
   it('pide confirmación antes de borrar todo y permite deshacer', () => {
     component.people = ['Ana', 'Beto'];
     component.expenseItems = [
