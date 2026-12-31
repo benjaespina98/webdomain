@@ -553,6 +553,13 @@
     animation: micPulse 1.4s ease-in-out infinite;
 }
 
+.voice-cancel {
+    flex-shrink: 0;
+    margin-left: auto;
+    min-height: 2.75rem;
+    margin-block: -0.5rem;
+}
+
 .voice-text {
     min-width: 0;
     overflow: hidden;

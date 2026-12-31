@@ -112,6 +112,7 @@ export interface TranslationMap {
   voiceDenied: string;
   voiceError: string;
   voiceFilled: string;
+  voiceNoSpeech: string;
   peopleFirst: string;
   personBalancesTitle: string;
   paidTotal: string;
@@ -236,6 +237,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     voiceDenied: 'Necesito permiso del micrófono para dictar',
     voiceError: 'No se pudo usar el micrófono',
     voiceFilled: 'Listo, revisá y confirmá',
+    voiceNoSpeech: 'No escuché nada. Probá de nuevo o escribí el gasto',
     peopleFirst: 'Sumá personas antes de dictar',
     personBalancesTitle: 'Resumen por persona',
     paidTotal: 'Pagó',
@@ -357,6 +359,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationMap> = {
     voiceDenied: 'I need microphone permission to dictate',
     voiceError: 'Could not use the microphone',
     voiceFilled: 'Done, review and confirm',
+    voiceNoSpeech: 'I did not hear anything. Try again or type the expense',
     peopleFirst: 'Add people before dictating',
     personBalancesTitle: 'Balances per person',
     paidTotal: 'Paid',
