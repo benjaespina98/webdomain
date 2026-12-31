@@ -193,6 +193,13 @@
             </select>
           </div>
         </div>
+        @if (isListening) {
+          <div class="voice-live" aria-live="polite">
+            <span class="voice-pulse" aria-hidden="true"></span>
+            <span class="voice-text">{{ voiceTranscript || t('voiceHint') }}</span>
+            <button type="button" class="link-btn voice-cancel" (click)="cancelVoiceInput()">{{ t('cancel') }}</button>
+          </div>
+        }
         <!-- Categoría de gasto -->
         <div class="split-row currency-row">
         <span class="split-label">{{ t('currencyLabel') }}</span>
@@ -220,12 +227,6 @@
             }
           </div>
         </div>
-        @if (isListening) {
-          <div class="voice-live" aria-live="polite">
-            <span class="voice-pulse" aria-hidden="true"></span>
-            <span class="voice-text">{{ voiceTranscript || t('voiceHint') }}</span>
-          </div>
-        }
         <div class="split-row">
           <span class="split-label">{{ t('splitBetween') }}</span>
           <div class="segmented" role="group" [attr.aria-label]="t('splitBetween')">

@@ -25,6 +25,21 @@ interface SpeechRecognitionErrorEventLike {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
+/**
+ * El navegador no siempre avisa que terminó (pasa en iOS Safari y en la app instalada), así que cada
+ * espera tiene un tope: sin esto el micrófono queda "escuchando" para siempre.
+ */
+export const VOICE_TIMEOUTS = {
+  /** Sin ninguna palabra desde que se abre el micrófono (incluye el pedido de permiso). */
+  noSpeech: 12000,
+  /** Silencio después de lo último que se entendió. */
+  silence: 3000,
+  /** Cuánto se espera el cierre del navegador después de pedirle que pare. */
+  stopGrace: 1000,
+  /** Duración máxima de un dictado. */
+  max: 30000
+} as const;
+
 /** La Web Speech API todavía no está en los tipos de `lib.dom`, y en Chrome/Safari vive con prefijo. */
 interface SpeechWindow extends Window {
   SpeechRecognition?: SpeechRecognitionCtor;
@@ -59,14 +74,18 @@ interface SpeechRecognitionLike {
 export class VoiceInputService {
   private readonly zone = inject(NgZone);
 
-  private recognition: SpeechRecognitionLike | null = null;
+  private stopActive: (() => void) | null = null;
 
   get isSupported(): boolean {
     return typeof window !== 'undefined' && !!getSpeechRecognitionCtor();
   }
 
-  /** Emite transcripciones parciales y completa al terminar de escuchar. */
-  listen(language: LanguageCode): Observable<{ transcript: string; isFinal: boolean }> {
+  /**
+   * Emite lo entendido hasta el momento (siempre la frase entera) y completa al terminar.
+   * Termina pase lo que pase: por el navegador, por `stop()` o por los topes de `VOICE_TIMEOUTS`.
+   * Desuscribirse cancela el dictado.
+   */
+  listen(language: LanguageCode): Observable<string> {
     return new Observable((subscriber) => {
       const RecognitionCtor = getSpeechRecognitionCtor();
 
@@ -76,32 +95,69 @@ export class VoiceInputService {
       }
 
       const recognition: SpeechRecognitionLike = new RecognitionCtor();
-      this.recognition = recognition;
 
       recognition.lang = language === 'es' ? 'es-AR' : 'en-US';
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
-      recognition.onresult = (event) => {
-        let transcript = '';
-        let isFinal = false;
+      let heard = false;
+      let stopping = false;
+      let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+      let graceTimer: ReturnType<typeof setTimeout> | undefined;
 
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-          isFinal = isFinal || event.results[i].isFinal;
+      const finish = (error?: string): void => {
+        this.zone.run(() => {
+          // Con algo ya entendido, o si se pidió parar, un error del navegador no descarta el dictado.
+          const blocked = error === 'not-allowed' || error === 'service-not-allowed';
+          if (error && (blocked || (!heard && !stopping))) {
+            subscriber.error(new Error(error));
+          } else {
+            subscriber.complete();
+          }
+        });
+      };
+
+      const requestStop = (): void => {
+        // Un segundo pedido no espera más al navegador.
+        if (stopping) {
+          finish();
+          return;
+        }
+        stopping = true;
+        graceTimer = setTimeout(() => finish(), VOICE_TIMEOUTS.stopGrace);
+        try {
+          recognition.stop();
+        } catch {
+          finish();
+        }
+      };
+
+      const noSpeechTimer = setTimeout(() => finish('no-speech'), VOICE_TIMEOUTS.noSpeech);
+      const maxTimer = setTimeout(requestStop, VOICE_TIMEOUTS.max);
+
+      recognition.onresult = (event) => {
+        // Todos los tramos, no solo los que cambiaron: si no, se pierde el principio de la frase.
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += ` ${event.results[i][0].transcript}`;
+        }
+        transcript = transcript.replace(/\s+/g, ' ').trim();
+        if (!transcript) {
+          return;
         }
 
-        this.zone.run(() => subscriber.next({ transcript: transcript.trim(), isFinal }));
+        heard = true;
+        clearTimeout(noSpeechTimer);
+        clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(requestStop, VOICE_TIMEOUTS.silence);
+        this.zone.run(() => subscriber.next(transcript));
       };
 
-      recognition.onerror = (event) => {
-        this.zone.run(() => subscriber.error(new Error(event?.error ?? 'speech-error')));
-      };
+      recognition.onerror = (event) => finish(event?.error ?? 'speech-error');
+      recognition.onend = () => finish(heard ? undefined : 'no-speech');
 
-      recognition.onend = () => {
-        this.zone.run(() => subscriber.complete());
-      };
+      this.stopActive = requestStop;
 
       try {
         recognition.start();
@@ -110,6 +166,10 @@ export class VoiceInputService {
       }
 
       return () => {
+        clearTimeout(noSpeechTimer);
+        clearTimeout(maxTimer);
+        clearTimeout(silenceTimer);
+        clearTimeout(graceTimer);
         recognition.onresult = null;
         recognition.onerror = null;
         recognition.onend = null;
@@ -118,17 +178,16 @@ export class VoiceInputService {
         } catch {
           // Ya estaba detenido.
         }
-        this.recognition = null;
+        if (this.stopActive === requestStop) {
+          this.stopActive = null;
+        }
       };
     });
   }
 
+  /** Deja de escuchar y usa lo entendido. Para descartarlo, desuscribirse de `listen()`. */
   stop(): void {
-    try {
-      this.recognition?.stop();
-    } catch {
-      // Ya estaba detenido.
-    }
+    this.stopActive?.();
   }
 
   /**
@@ -141,7 +200,7 @@ export class VoiceInputService {
     let working = ` ${normalized} `;
 
     const payerKeywords = language === 'es'
-      ? ['pago', 'pagó', 'puso', 'abono', 'invito']
+      ? ['pago', 'pague', 'pagaron', 'puso', 'puse', 'abono', 'abone', 'invito', 'invite']
       : ['paid', 'payed', 'covered'];
     const splitKeywords = language === 'es'
       ? ['entre', 'para', 'con', 'dividido']
@@ -192,21 +251,37 @@ export class VoiceInputService {
       }
     }
 
+    if (/\b(entre|para) tod[oa]s\b/.test(working) && language === 'es') {
+      participants = [...people];
+    }
+
     // 5. Descripción: lo que queda al sacar nombres, montos y palabras de relleno.
     const noise = [
       ...payerKeywords,
       ...splitKeywords,
-      ...people,
+      ...people.flatMap((person) => this.normalize(person).split(' ')),
       ...(language === 'es'
-        ? ['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'y', 'e', 'pesos', 'peso', 'gasto', 'gaste', 'gastamos']
+        ? ['de', 'del', 'en', 'la', 'el', 'los', 'las', 'un', 'una', 'y', 'e', 'yo', 'todos', 'todas', 'pesos', 'peso',
+          'gasto', 'gaste', 'gastamos', 'pagamos']
         : ['of', 'the', 'a', 'an', 'and', 'dollars', 'bucks', 'spent', 'expense', 'on'])
     ].map((word) => this.normalize(word));
 
-    const description = working
+    // Las palabras salen de la frase original, para no perder tildes ni eñes ("Café", "Peña").
+    const remaining = working.split(/\s+/).map((word) => this.trimPunctuation(word));
+    const description = transcript
+      .toLocaleLowerCase()
       .split(/\s+/)
-      .filter((word) => word && !noise.includes(word))
-      .join(' ')
-      .trim();
+      .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+      .filter((word) => {
+        const plain = this.trimPunctuation(this.normalize(word));
+        const index = remaining.indexOf(plain);
+        if (!plain || index < 0 || noise.includes(plain)) {
+          return false;
+        }
+        remaining.splice(index, 1);
+        return true;
+      })
+      .join(' ');
 
     return {
       description: description ? this.capitalize(description) : '',
@@ -216,23 +291,35 @@ export class VoiceInputService {
     };
   }
 
-  /** Acepta "12500", "12.500,50", "12,500.50", "8 mil", "3k". */
+  /** Acepta "12500", "12.500,50", "12,500.50", "8 mil", "12 mil 500", "3k", "5 lucas", "mil". */
   private extractAmount(text: string): { value: number; raw: string } | null {
-    const multiplierMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(mil|k|thousand)\b/);
+    const multiplierMatch = text.match(
+      /\b(\d+(?:[.,]\d+)?)\s*(?:mil|lucas|k|thousand)\b(?:\s+(?:y\s+)?(medio|\d{3})\b)?/
+    );
     if (multiplierMatch) {
       const base = Number.parseFloat(multiplierMatch[1].replace(',', '.'));
+      const rest = multiplierMatch[2] === 'medio' ? 500 : Number(multiplierMatch[2] ?? 0);
       if (Number.isFinite(base)) {
-        return { value: base * 1000, raw: multiplierMatch[0] };
+        return { value: base * 1000 + rest, raw: multiplierMatch[0] };
       }
     }
 
-    const numberMatch = text.match(/\d[\d.,]*/);
-    if (!numberMatch) {
-      return null;
+    const thousandMatch = text.match(/\bmil\b(?:\s+(\d{3})\b)?/);
+    if (thousandMatch) {
+      return { value: 1000 + Number(thousandMatch[1] ?? 0), raw: thousandMatch[0] };
     }
 
-    const value = this.parseLocalizedNumber(numberMatch[0]);
-    return Number.isFinite(value) && value > 0 ? { value, raw: numberMatch[0] } : null;
+    // Con varios números ("2 pizzas 8000") vale el que dice "pesos" y, si no, el más grande.
+    const numbers = [...text.matchAll(/\d[\d.,]*/g)]
+      .map((match) => ({
+        raw: match[0],
+        value: this.parseLocalizedNumber(match[0]),
+        isMoney: /^\s*(pesos?|dollars?|bucks)\b/.test(text.slice(match.index + match[0].length))
+      }))
+      .filter((found) => Number.isFinite(found.value) && found.value > 0)
+      .sort((a, b) => Number(b.isMoney) - Number(a.isMoney) || b.value - a.value);
+
+    return numbers[0] ?? null;
   }
 
   private parseLocalizedNumber(raw: string): number {
@@ -264,6 +351,10 @@ export class VoiceInputService {
 
   private escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private trimPunctuation(value: string): string {
+    return value.replace(/^[.,]+|[.,]+$/g, '');
   }
 
   private normalize(value: string): string {
