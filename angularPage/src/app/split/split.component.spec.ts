@@ -624,6 +624,32 @@ describe('VoiceInputService.parseExpense', () => {
     expect(parsed.description.toLowerCase()).toBe('dinner');
   });
 
+  it('keeps accents and ñ in the description', () => {
+    const parsed = service.parseExpense('Café en lo de Peña 3500.', ['Ana'], 'es');
+
+    expect(parsed.description).toBe('Café lo peña');
+    expect(parsed.amount).toBe(3500);
+  });
+
+  it('should take the money and not the quantity', () => {
+    expect(service.parseExpense('2 pizzas 8000 pagué yo', [], 'es').amount).toBe(8000);
+    expect(service.parseExpense('3 entradas a 500 pesos', [], 'es').amount).toBe(500);
+    expect(service.parseExpense('2 pizzas 8000', [], 'es').description).toBe('2 pizzas');
+  });
+
+  it('should understand "12 mil 500", "lucas" and "mil" alone', () => {
+    expect(service.parseExpense('super 12 mil 500', [], 'es').amount).toBe(12500);
+    expect(service.parseExpense('nafta 5 lucas', [], 'es').amount).toBe(5000);
+    expect(service.parseExpense('hielo mil pesos', [], 'es').amount).toBe(1000);
+  });
+
+  it('should split between everyone with "entre todos"', () => {
+    const parsed = service.parseExpense('pagué 9000 de asado entre todos', ['Ana', 'Juan Pablo'], 'es');
+
+    expect(parsed.participants).toEqual(['Ana', 'Juan Pablo']);
+    expect(parsed.description).toBe('Asado');
+  });
+
   it('should return nothing usable when there is no amount or description', () => {
     const parsed = service.parseExpense('Ana', ['Ana'], 'es');
 

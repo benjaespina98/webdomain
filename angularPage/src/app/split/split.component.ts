@@ -739,6 +739,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   startExpenseEdit(item: ExpenseItem): void {
+    this.cancelVoiceInput();
     this.editingExpenseId = item.id;
     this.newExpenseDescription = item.description;
     this.newExpenseAmount = item.amount;
@@ -761,6 +762,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private resetExpenseForm(): void {
+    // Un dictado en curso no tiene que rellenar un formulario que ya se envió o se descartó.
+    this.cancelVoiceInput();
     this.newExpenseDescription = '';
     this.newExpenseAmount = null;
     this.newExpensePaidBy = '';
@@ -851,11 +854,8 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.voiceSubscription?.unsubscribe();
     this.voiceSubscription = this.voiceInputService.listen(this.currentLanguage).subscribe({
-      next: ({ transcript, isFinal }) => {
+      next: (transcript) => {
         this.voiceTranscript = transcript;
-        if (isFinal) {
-          this.applyVoiceTranscript(transcript);
-        }
       },
       error: (error: Error) => {
         this.isListening = false;
@@ -864,17 +864,41 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
         if (reason === 'not-allowed' || reason === 'service-not-allowed') {
           this.showNotice(this.t('voiceDenied'), 'warning');
-        } else if (reason !== 'aborted' && reason !== 'no-speech') {
+        } else if (reason === 'no-speech') {
+          this.showNotice(this.t('voiceNoSpeech'), 'warning');
+        } else if (reason !== 'aborted') {
           this.showNotice(this.t('voiceError'), 'warning');
         }
 
         this.changeDetector.markForCheck();
       },
       complete: () => {
+        // Se completa recién al final: en iOS los resultados pueden no marcarse nunca como definitivos.
+        const transcript = this.voiceTranscript;
         this.isListening = false;
         this.voiceTranscript = '';
+        if (transcript) {
+          this.applyVoiceTranscript(transcript);
+        }
+        this.changeDetector.markForCheck();
       }
     });
+  }
+
+  /** Corta el dictado al instante y descarta lo escuchado, sin depender del navegador. */
+  cancelVoiceInput(): void {
+    this.voiceSubscription?.unsubscribe();
+    this.voiceSubscription = null;
+    this.isListening = false;
+    this.voiceTranscript = '';
+  }
+
+  /** Al pasar a otra app el navegador puede cortar el micrófono sin avisar. */
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (this.isListening && document.visibilityState === 'hidden') {
+      this.cancelVoiceInput();
+    }
   }
 
   private applyVoiceTranscript(transcript: string): void {
@@ -887,6 +911,7 @@ export class SplitComponent implements OnInit, AfterViewInit, OnDestroy {
 
     if (parsed.description) {
       this.newExpenseDescription = parsed.description;
+      this.onDescriptionChange(parsed.description);
     }
 
     if (parsed.amount) {
